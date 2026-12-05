@@ -101,5 +101,5 @@ def pick_provider():
     if choice == "claude" or (choice == "auto" and _claude_ready()):
         return ClaudeProvider()
     if choice == "ollama" or (choice == "auto" and _ollama_ready(host)):
-        return OllamaProvider(host, os.getenv("OLLAMA_MODEL", "llama3.1:8b"))
+        return OllamaProvider(host, os.getenv("OLLAMA_MODEL", "qwen3:8b"))
     return RulesProvider()

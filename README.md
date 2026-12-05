@@ -31,7 +31,7 @@ message ──► analyzers.py (deterministic)                         ──►
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-ollama pull llama3.1:8b        # optional: local AI (or: ant auth login / ANTHROPIC_API_KEY for Claude)
+ollama pull qwen3:8b        # optional: local AI (or: ant auth login / ANTHROPIC_API_KEY for Claude)
 uvicorn app.main:app --reload  # open http://localhost:8000
 ```
 Force a mode with `SCAMSENSE_PROVIDER=claude|ollama|rules`. Run the tests with `pytest -q`.
