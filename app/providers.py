@@ -1,0 +1,105 @@
+"""Turns the message + deterministic findings into a plain-language verdict.
+Claude if credentials exist, else a local Ollama model, else rule-based only."""
+import json, os, urllib.request
+from pathlib import Path
+from .schema import Verdict
+
+SYSTEM = """You help people (often older adults and teens) decide whether a text, email or DM is a scam.
+You get the message and a list of red flags that automatic checks already found. Use them as evidence, but judge for yourself: checks can miss things and can over-flag legitimate messages (a real bank alert can say "urgent").
+Never tell the user to click a link, call a number, or reply with information from the message itself. Always point them to the official app, website or number they look up themselves.
+Write for someone who is not technical. Be calm and kind, not scary."""
+
+
+def _user(text: str, analysis: dict) -> str:
+    flags = [{"kind": f["kind"], "matched": f["text"], "why": f["why"]} for f in analysis["findings"]]
+    return (f"MESSAGE:\n<<<\n{text}\n>>>\n\nAUTOMATIC CHECKS (risk score {analysis['score']}, level {analysis['level']}):\n"
+            f"{json.dumps(flags, indent=1)}\n\nLINKS: {json.dumps(analysis['links'])}")
+
+
+class ClaudeProvider:
+    name = "claude"
+
+    def __init__(self):
+        import anthropic
+        self.client = anthropic.Anthropic()
+        self.model = os.getenv("SCAMSENSE_MODEL", "claude-opus-5-5")
+
+    def judge(self, text: str, analysis: dict) -> Verdict:
+        resp = self.client.beta.messages.parse(
+            model=self.model, max_tokens=16000,
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+            output_config={"effort": "low"},
+            system=SYSTEM,
+            messages=[{"role": "user", "content": _user(text, analysis)}],
+            output_format=Verdict,
+        )
+        if resp.stop_reason == "refusal" or resp.parsed_output is None:
+            raise RuntimeError("The model declined to analyse this message.")
+        return resp.parsed_output
+
+
+class OllamaProvider:
+    name = "ollama"
+
+    def __init__(self, host: str, model: str):
+        self.host, self.model = host.rstrip("/"), model
+
+    def judge(self, text: str, analysis: dict) -> Verdict:
+        body = {"model": self.model, "stream": False, "format": Verdict.model_json_schema(),
+                "options": {"temperature": 0.1},
+                "messages": [{"role": "system", "content": SYSTEM},
+                             {"role": "user", "content": _user(text, analysis) + "\nReply only with JSON."}]}
+        req = urllib.request.Request(f"{self.host}/api/chat", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=180) as r:
+            return Verdict.model_validate_json(json.load(r)["message"]["content"])
+
+
+class RulesProvider:
+    """No AI: builds the verdict from the deterministic checks alone."""
+    name = "rules"
+    ADVICE = {
+        "link": "Don't tap the link. If it claims to be a company, open their official app or type their website yourself.",
+        "payment": "No real company or government agency asks to be paid in gift cards, crypto or wire transfers.",
+        "secrets": "Never share a code or password someone texts you about — real companies never ask for it.",
+        "family": "Call the family member on the number you already have for them before doing anything.",
+    }
+
+    def judge(self, text: str, analysis: dict) -> Verdict:
+        level = analysis["level"]
+        risk = {"high": "scam", "medium": "suspicious", "low": "safe"}[level]
+        seen, flags = set(), []
+        for f in analysis["findings"]:
+            if f["kind"] not in seen:
+                seen.add(f["kind"])
+                flags.append(f'{f["why"]}: "{f["text"]}"')
+        todo = [self.ADVICE[k] for k in ("link", "payment", "secrets", "family") if k in seen] or \
+               ["If you're unsure, contact the sender through a number or website you already trust."]
+        summary = {"scam": "This message has several signs of a scam. Don't act on it.",
+                   "suspicious": "Some things in this message are worrying. Check it a different way before doing anything.",
+                   "safe": "We didn't find common scam signs, but stay careful with links and money requests."}[risk]
+        return Verdict(risk=risk, scam_type="unknown (rule check only)", summary=summary, red_flags=flags,
+                       what_to_do=todo[:4], safe_reply="Don't reply." if risk != "safe" else "Reply only if you know the sender.",
+                       family_alert=f"Heads up: I got a message that looks like a scam ({', '.join(sorted(seen)) or 'no clear signs'}). If you get one like it, don't click or pay anything.")
+
+
+def _ollama_ready(host):
+    try:
+        urllib.request.urlopen(f"{host}/api/tags", timeout=1); return True
+    except Exception:
+        return False
+
+
+def _claude_ready():
+    return bool(os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN")) or \
+        (Path.home() / ".config" / "anthropic").exists()
+
+
+def pick_provider():
+    choice = os.getenv("SCAMSENSE_PROVIDER", "auto")
+    host = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+    if choice == "claude" or (choice == "auto" and _claude_ready()):
+        return ClaudeProvider()
+    if choice == "ollama" or (choice == "auto" and _ollama_ready(host)):
+        return OllamaProvider(host, os.getenv("OLLAMA_MODEL", "llama3.1:8b"))
+    return RulesProvider()

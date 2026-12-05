@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScamSense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Kalam:wght@700&family=Archivo+Black&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <h1>ScamSense</h1>
+  <p>Paste the text before you tap the link. We mark up what's wrong with it, like a teacher with a red pen.</p>
+</header>
+
+<main class="band desk">
+  <section class="phone" aria-label="Message">
+    <div class="screen">
+      <div class="bar"><span id="sender">Unknown number</span></div>
+      <div class="thread">
+        <p class="bubble" id="bubble"></p>
+        <p class="stamp" id="stamp" hidden></p>
+      </div>
+      <form class="compose" id="form">
+        <label for="msg" class="sr">Message to check</label>
+        <textarea id="msg" rows="3" maxlength="5000" placeholder="Paste a text, email or DM"></textarea>
+        <button id="go" aria-label="Check this message">Check</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="notes" aria-live="polite">
+    <p class="example" id="exampleNote">Example markup. Paste your own message into the phone.</p>
+    <h2 id="summary"></h2>
+    <p id="type" class="type"></p>
+    <ol id="flags" class="flags"></ol>
+
+    <h3>Do this instead</h3>
+    <ol id="todo" class="todo"></ol>
+    <p class="reply"><b>Reply?</b> <span id="reply"></span></p>
+
+    <div class="alert">
+      <h3>Warn your family</h3>
+      <p id="alert"></p>
+      <button class="ghost" id="copy" type="button">Copy the warning</button>
+    </div>
+    <p class="model" id="provider"></p>
+  </section>
+</main>
+
+<section class="band try">
+  <h3>Try one we've seen going around</h3>
+  <div class="chips">
+    <button class="chip" data-ex="0" type="button">Package on hold</button>
+    <button class="chip" data-ex="1" type="button">"Hi grandma, new number"</button>
+    <button class="chip" data-ex="2" type="button">Free Robux</button>
+    <button class="chip" data-ex="3" type="button">Job offer</button>
+    <button class="chip" data-ex="4" type="button">A friend</button>
+  </div>
+</section>
+<footer class="band foot">ScamSense gives advice, not guarantees. When in doubt, contact the person or company through a number or app you already trust, never one from the message.</footer>
+<script src="app.js"></script>
+</body>
+</html>

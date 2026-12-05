@@ -1,0 +1,51 @@
+import os
+os.environ["SCAMSENSE_PROVIDER"] = "rules"
+from fastapi.testclient import TestClient
+from app.analyzers import analyze, inspect_url
+from app.main import app
+
+DELIVERY = "USPS: Your package is on hold due to an incomplete address. Update within 24 hours: https://usps-redelivery.top/track"
+GRANDKID = "Hi grandma it's me, I got a new number. I'm in trouble and need $500 in Apple gift cards, please don't tell mom"
+FRIEND = "hey are we still on for pizza at 6? bring the board game"
+BANK = "Chase: a $4.12 purchase at Starbucks was approved. Not you? Call the number on the back of your card."
+
+
+def kinds(t):
+    return {f["kind"] for f in analyze(t)["findings"]}
+
+
+def test_delivery_scam_is_high():
+    a = analyze(DELIVERY)
+    assert a["level"] == "high" and {"link", "urgency", "delivery"} <= kinds(DELIVERY)
+
+
+def test_grandparent_scam_is_high():
+    assert analyze(GRANDKID)["level"] == "high" and {"family", "payment", "secrecy"} <= kinds(GRANDKID)
+
+
+def test_normal_messages_are_low():
+    assert analyze(FRIEND)["level"] == "low"
+    assert analyze(BANK)["level"] in ("low", "medium")
+
+
+def test_url_checks():
+    assert any("misspelling" in w for w in inspect_url("https://paypa1.com/login"))
+    assert any("isn't paypal.com" in w for w in inspect_url("http://paypal.account-verify.xyz"))
+    assert any("shortener" in w for w in inspect_url("bit.ly/3abc"))
+    assert any("IP address" in w for w in inspect_url("http://192.168.4.20/login"))
+    assert inspect_url("https://www.paypal.com/signin") == []
+    assert inspect_url("https://upstream.com") == []
+
+
+def test_spans_point_at_text():
+    a = analyze(DELIVERY)
+    for f in a["findings"]:
+        assert DELIVERY[f["start"]:f["end"]] == f["text"]
+
+
+def test_api_rules_mode():
+    r = TestClient(app).post("/api/check", json={"text": GRANDKID})
+    assert r.status_code == 200
+    v = r.json()["verdict"]
+    assert v["risk"] == "scam" and v["what_to_do"] and v["family_alert"]
+    assert TestClient(app).post("/api/check", json={"text": ""}).status_code == 422
