@@ -81,3 +81,11 @@ def test_a_one_step_model_answer_is_topped_up(monkeypatch):
     monkeypatch.setattr(m, "provider", One())
     steps = TestClient(app).post("/api/check", json={"text": GRANDKID}).json()["verdict"]["what_to_do"]
     assert len(steps) >= 2 and steps[0] == "Don't tap the link."
+
+
+def test_family_alert_is_plain_words_and_example_has_steps():
+    c = TestClient(app)
+    ex = c.get("/api/example").json()["verdict"]
+    assert len(ex["what_to_do"]) >= 2
+    alert = c.post("/api/check?quick=1", json={"text": GRANDKID}).json()["verdict"]["family_alert"]
+    assert "_" not in alert and "impersonation" not in alert and alert.startswith("Heads up")

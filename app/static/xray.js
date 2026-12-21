@@ -19,7 +19,9 @@ tabs.forEach((t, i) => {
   t.onclick = () => show(t.dataset.mode);
   t.onkeydown = (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); show(n.dataset.mode); } };
 });
-if (location.hash.slice(1) && $("mode-" + location.hash.slice(1))) show(location.hash.slice(1));
+const fromHash = () => { const m = location.hash.slice(1) || "check"; if ($("mode-" + m)) show(m); };
+fromHash();
+window.addEventListener("hashchange", fromHash);
 window.ScamSense.show = show;
 
 $("xform").onsubmit = (e) => { e.preventDefault(); const u = $("xurl").value.trim(); if (u) run(fetch("/api/xray", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: u }) })); else $("xurl").focus(); };

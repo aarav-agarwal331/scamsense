@@ -79,7 +79,8 @@ EXAMPLE = ("USPS: Your package is on hold due to an incomplete address. "
 def example():
     """Rule-based result for a sample text, so the page opens already marked up."""
     a = analyze(EXAMPLE)
-    return {"text": EXAMPLE, **Result(verdict=RulesProvider().judge(EXAMPLE, a), analysis=a, provider="example").model_dump()}
+    v = RulesProvider().judge(EXAMPLE, a)
+    return {"text": EXAMPLE, **Result(verdict=_enough_steps(v, v), analysis=a, provider="example").model_dump()}
 
 
 @app.post("/api/check", response_model=Result)

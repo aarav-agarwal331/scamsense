@@ -100,7 +100,7 @@
   }
 
   // Sparring score for one message: a tactic counts as spotted if any tapped word touches it.
-  // Tapped words that touch no tactic are wrong guesses. Points: +10 a spot, -2 a wrong guess,
+  // Tapped words that touch no tactic are wrong guesses. Points: +10 a spot, -5 a wrong guess,
   // never below zero for the round.
   function scoreSpots(tapped, tactics) {
     const touches = (w, t) => w.start < t.end && w.end > t.start;

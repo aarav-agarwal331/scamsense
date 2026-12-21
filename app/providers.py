@@ -93,7 +93,23 @@ class RulesProvider:
         scam_type = script["name"] if script and risk != "safe" else "unknown (rule check only)"
         return Verdict(risk=risk, scam_type=scam_type, summary=summary, red_flags=flags,
                        what_to_do=todo[:4], safe_reply="Don't reply." if risk != "safe" else "Reply only if you know the sender.",
-                       family_alert=f"Heads up: I got a message that looks like a scam ({', '.join(sorted(seen)) or 'no clear signs'}). If you get one like it, don't click or pay anything.")
+                       family_alert=self._alert(script, seen, risk))
+
+    SHORT = {"urgency": "it rushes you", "payment": "it wants gift cards, crypto or a payment app", "secrets": "it asks for a code or password",
+             "prize": "it offers a free prize", "impersonation": "it pretends to be a company or agency", "family": "it's a 'new number, I'm in trouble' story",
+             "secrecy": "it asks you to keep it secret", "delivery": "it says a package is stuck", "fee": "it asks for a small fee",
+             "toll": "it says you owe a toll", "reply_trick": "it asks you to reply so the link works", "threat": "it threatens you",
+             "callback": "it wants you to call them", "refund": "it's about a charge you didn't make", "prepay": "it wants payment first",
+             "job": "it offers easy money for simple tasks", "move_chat": "it moves you to another app", "investment": "it pitches an investment",
+             "upgrade": "it says you must pay to get paid", "link": "the link isn't the real company's site"}
+
+    def _alert(self, script, seen, risk):
+        if risk == "safe":
+            return "I checked a message with ScamSense and it didn't find scam signs. Still: never share codes or pay someone you can't verify."
+        what = f"the \"{script['name']}\" scam" if script else "a scam"
+        why = [self.SHORT[k] for k in ("link", "payment", "secrets", "family", "toll", "urgency") if k in seen][:2]
+        return f"Heads up: I got a text that looks like {what}" + (f" ({' and '.join(why)})" if why else "") + \
+            ". If you get one like it, don't tap the link, reply, or pay. Check with the real company or person another way."
 
 
 def _ollama_ready(host):
