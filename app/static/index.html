@@ -4,37 +4,61 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ScamSense</title>
+<meta name="description" content="Paste a text or drop a screenshot. ScamSense marks up the scam in red pen and tells you what to do instead.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Kalam:wght@700&family=Archivo+Black&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="band top">
-  <h1>ScamSense</h1>
-  <p>Paste the text before you tap the link. We mark up what's wrong with it, like a teacher with a red pen.</p>
+  <h1>ScamSense <span class="ver">v2</span></h1>
+  <p>Paste the text or drop the screenshot before you tap the link. We mark up what's wrong with it, like a teacher with a red pen.</p>
 </header>
 
-<main class="band desk">
+<nav class="tabs band" aria-label="Tools" role="tablist">
+  <button role="tab" id="tab-check" aria-controls="mode-check" aria-selected="true" data-mode="check"><b>1</b> Check a message</button>
+</nav>
+
+<main class="band desk" id="mode-check" role="tabpanel" aria-labelledby="tab-check">
+  <div class="left">
   <section class="phone" aria-label="Message">
-    <div class="screen">
+    <div class="screen" id="screen">
       <div class="bar"><span id="sender">Unknown number</span></div>
-      <div class="thread">
+      <div class="thread" id="thread">
         <p class="bubble" id="bubble"></p>
+        <figure class="shot" id="shot" hidden>
+          <img id="shotImg" alt="Your screenshot, marked up in red pen">
+          <svg class="ink" id="ink" aria-hidden="true"></svg>
+        </figure>
         <p class="stamp" id="stamp" hidden></p>
+        <p class="reading" id="reading" hidden></p>
       </div>
       <form class="compose" id="form">
+        <label class="attach" title="Check a screenshot">
+          <input type="file" id="file" accept="image/*" class="sr">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v12H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="sr">Check a screenshot</span>
+        </label>
         <label for="msg" class="sr">Message to check</label>
-        <textarea id="msg" rows="3" maxlength="5000" placeholder="Paste a text, email or DM"></textarea>
+        <textarea id="msg" rows="3" maxlength="5000" placeholder="Paste a text, email or DM, or drop a screenshot here"></textarea>
         <button id="go" aria-label="Check this message">Check</button>
       </form>
     </div>
   </section>
+  <p class="drophint">Screenshots are read on your own phone or computer. The picture never leaves it; only the words are checked.</p>
+  </div>
 
   <section class="notes" aria-live="polite">
-    <p class="example" id="exampleNote">Example markup. Paste your own message into the phone.</p>
+    <p class="example" id="exampleNote">Example markup. Paste your own message, or drop in a screenshot.</p>
     <h2 id="summary"></h2>
     <p id="type" class="type"></p>
     <ol id="flags" class="flags"></ol>
+    <details class="read" id="readBox" hidden>
+      <summary>What we read in the screenshot</summary>
+      <p id="readText"></p>
+      <button class="ghost small" id="fixText" type="button">Fix a word and check again</button>
+    </details>
 
     <h3>Do this instead</h3>
     <ol id="todo" class="todo"></ol>
@@ -49,9 +73,11 @@
   </section>
 </main>
 
-<section class="band try">
+<section class="band try" id="try">
   <h3>Try one we've seen going around</h3>
   <div class="chips">
+    <button class="chip shotchip" data-shot="toll" type="button">Screenshot: unpaid toll</button>
+    <button class="chip shotchip" data-shot="robux" type="button">Screenshot: Robux DM</button>
     <button class="chip" data-ex="0" type="button">Package on hold</button>
     <button class="chip" data-ex="1" type="button">"Hi grandma, new number"</button>
     <button class="chip" data-ex="2" type="button">Free Robux</button>
@@ -60,6 +86,7 @@
   </div>
 </section>
 <footer class="band foot">ScamSense gives advice, not guarantees. When in doubt, contact the person or company through a number or app you already trust, never one from the message.</footer>
+<script src="redpen.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
