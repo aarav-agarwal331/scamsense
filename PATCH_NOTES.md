@@ -1,7 +1,7 @@
 # ScamSense 2.0: "Red Pen Season"
 *Patch notes v1.0 → v2.0 · built Dec 21–27, 2026 for checkpoint x lineage*
 
-> **TL;DR.** v1 could only read text you pasted. v2 reads the **screenshot** you actually got and inks it in red pen, **X-rays links** without you ever opening them, and adds a **sparring mode** where an AI scammer comes at you and you score points for spotting its tricks. On a small holdout set (24 messages we wrote and never tuned on), v2 with a local 8B model caught **13 of 14 scams** on its blind run. v1's rules caught 2. Tests went from **6 → 71**.
+> **TL;DR.** v1 could only read text you pasted. v2 reads the **screenshot** you actually got and inks it in red pen, **X-rays links** without you ever opening them, and adds a **sparring mode** where an AI scammer comes at you and you score points for spotting its tricks. On a small holdout set (24 messages we wrote and never tuned on), v2 with a local 8B model caught **13 of 14 scams** on its blind run. v1's rules caught 2. Tests went from **6 → 78**.
 
 | v1.0 | v2.0 |
 |---|---|
@@ -50,7 +50,7 @@
 - **Tabs** for the three tools, with keyboard arrow-key support and deep links (`#xray`, `#spar`).
 - **Phone layout**: the sparring tip and score are mirrored inside the phone on small screens, so you don't have to scroll to see them.
 - **Model tuning**: the verdict prompt is calibrated against false alarms (real 2FA codes, real delivery notices), the verdict call thinks before it answers (holdout recall 0.64 → 0.93), and the sparring scammer runs with thinking off so its replies come back in seconds.
-- **Tests: 6 → 71** (62 Python + 9 JavaScript). The red-pen geometry is now a pure module (`redpen.js`) tested with `node --test`, against real tesseract.js output saved as fixtures.
+- **Tests: 6 → 78** (68 Python + 10 JavaScript). The red-pen geometry is now a pure module (`redpen.js`) tested with `node --test`, against real tesseract.js output saved as fixtures.
 - **Eval set**: 52 labelled messages + a 24-message holdout written after the rules were frozen. v1 vs v2 numbers are in the README.
 - **Ready to host**: `vercel.json`, a Dockerfile, and per-endpoint rate limits.
 
@@ -68,21 +68,28 @@
 - **X-ray gzip bomb.** A small compressed page could expand past the 512 KB cap in memory. Bytes are now inflated with a hard output limit, and the domain-age cache is bounded.
 - **Wrong explanations in sparring.** The small model called "she'll freak out" an arrest threat. Our own rule explanations now win wherever they apply, and the model's tags are labelled as the AI scammer's own.
 - **Screenshot numbers** followed rule order instead of reading order and sat on top of words. They're now in reading order, with a white halo.
+- **Sparring give-aways slipped through (round 2).** "my pw is abc123", "fine. 482913", "ok its CoolKid2010" and "ok I bought them" ended as *outlasted*, and "I'm not sure this is a scam, what do I do?" counted as a win. Now any give-away loses (unless negated: "I'm not sending the cards"), typed text can't win, and only the green ✓ safe-move buttons end a game as a win. Typing a good refusal gets a nudge to use one.
+- **Tap every word to win (round 2).** Tapping the whole message scored 88 on the toll script. Wrong guesses now cost 5, and getting scammed halves your spot points.
+- **X-ray called Wikipedia's PayPal article a fake PayPal page (round 2)**, because its search box counted as a login form. Impersonation now needs a password field, card fields, or a login sent by POST.
+- **The model's tags named the wrong trick (round 2).** Those spans no longer show the model's guessed category, only that the scammer leaned on those words.
+- **Third-party code on the page (round 2).** tesseract.js, its OCR data and the fonts loaded from CDNs with no integrity check. They're now served by our own server under a strict Content-Security-Policy, so the screenshot reader works offline too.
+- **One-step advice.** A small model sometimes gave a single "what to do" step; it's topped up from the rule advice now.
 - **Slow first answer.** A local verdict takes 10–20 s, so the red pen now appears instantly from the rule check, and the AI's verdict replaces it when it's ready.
 
 ## ⚖️ BALANCE CHANGES (sparring)
 | Action | Points |
 |---|---|
 | Spot a tactic (tap any word inside it) | **+10** |
-| Wrong guess (tap a word that isn't a trick) | **−2** (a round never goes below 0) |
-| End it safely: block, report, or check through a number/app you already trust | **+30** |
-| Outlast the scammer (4 messages, never paid or shared) | **+15** |
-| Fall for it | **+0**, and the SCAMMED stamp |
+| Wrong guess (tap a word that isn't a trick) | **−5** (was −2; a round never goes below 0) |
+| End it safely with a green ✓ move: block, report, or check through a number/app you already trust | **+30** |
+| Outlast the scammer (4 messages, nothing handed over) | **+15** |
+| Fall for it | **−half your spot points** (new), and the SCAMMED stamp |
 
 ## 🐛 KNOWN ISSUES
 - On its own, the rule layer only catches 21% of the holdout scams on the blind run (36% after the review added two families). The model does the heavy lifting on new wording (see the README eval). With the model, it still raises false alarms on some real messages, such as a real Microsoft security code and a real Capital One "reply 1 or 2" alert.
 - A local verdict with thinking takes about 10–20 s on a laptop.
-- The small local model sometimes labels a tactic with the wrong category in sparring (the red pen is in the right place, but the explanation is off).
+- Sparring's give-away rules are English-only patterns. A give-away worded in a way they don't know, which the model also misses, ends as *outlasted* instead of *scammed*.
+- Claude's accuracy on the eval isn't measured yet (no API key while building). The numbers here are for the local model.
 - OCR can misread stylised fonts or dark-mode screenshots with low contrast. Use *Fix a word and check again*.
 - Link X-ray sees what a no-cookie, no-JavaScript visitor sees. Some scam kits show a harmless page to bots like it.
 - Rate limits are kept in memory per server instance.
@@ -93,7 +100,7 @@
 | Ways in | paste text | paste text, screenshot, link |
 | Tactic detectors | 8 | 19 |
 | Known scam scripts | 0 | 11 |
-| Tests | 6 | 71 |
+| Tests | 6 | 78 |
 | Holdout recall, rules only | 0.14 | 0.21 |
 | Holdout precision / recall, with the local model (blind run) | – | **0.87 / 0.93** |
 | Hosted demo | no | see the README |

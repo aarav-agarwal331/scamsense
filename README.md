@@ -14,7 +14,7 @@ Americans reported $12.5 billion lost to fraud in 2024 (FTC), and most of it sta
 |---|---|
 | **1. Check a message** | Paste a text, or **drop, paste or pick a screenshot** (the way people actually get scams). The red-flag words are looped right on the image, the message is matched to one of **11 known scam scripts** ("Unpaid toll text", "Grandparent / new number"…), and you get a plain verdict, 2–4 safe next steps, and a warning to forward to family. |
 | **2. X-ray a link** | Paste a link and the server follows it **for** you: every redirect, meta refresh and JavaScript redirect (read, never run), up to 8 hops. It then reads the landing page: does it have a password box or a card form, does it claim to be a brand it isn't, and how many days old is the domain. |
-| **3. Spar with a scammer** | The AI plays a scammer running a real script (grandparent "new number", unpaid toll, free Robux). On each message you tap the words you think are tricks, then press **Mark it**: solid red loop = spotted (+10), dashed = missed, pencil strike = wrong guess (−2). Get out the safe way for +30. |
+| **3. Spar with a scammer** | The AI plays a scammer running a real script (grandparent "new number", unpaid toll, free Robux). On each message you tap the words you think are tricks, then press **Mark it**: solid red loop = spotted (+10), dashed = missed, pencil strike = wrong guess (−5). Reply in your own words or with a quick reply; only a green ✓ safe move ends it as a win (+30), and getting scammed halves your points. |
 
 ## How it works
 ```
@@ -33,9 +33,9 @@ message / screenshot ──► tesseract.js in the browser (screenshot never lea
 ```
 - **Evidence first, then AI.** Fixed rules find the red flags and their exact positions, so every mark can be reproduced and explained. The model weighs that evidence the way a person would, catches what rules miss, writes the explanation, and can overrule over-eager rules.
 - **Link X-ray tells you when it can't see.** A page that refuses bots (403) is reported as *couldn't see it*, never as clean, and a link that ends in a file download is flagged (an app or program download counts as dangerous).
-- **Link X-ray is built to be pointed at by strangers.** Only http/https on ports 80/443. Every hop's DNS answer is checked, and if any address is private, loopback, link-local, carrier-grade NAT, multicast or cloud metadata, that hop is refused. The connection is pinned to the checked IP (with the real Host header and TLS SNI), so DNS can't be rebound between the check and the request. No cookies, 5 s timeouts, a 15 s budget per link, a 512 KB read cap and a per-client rate limit. See [`app/xray.py`](app/xray.py) and the 28 tests in [`tests/test_xray.py`](tests/test_xray.py).
-- **Sparring can't be gamed by the model.** Wins and losses come from fixed rules on your reply. The model's tactic quotes only count if they really appear in its message, and the scammer is told to use only `.example` links and 555 numbers.
-- **Works without AI or internet.** With no model, the rule-based verdict and scripted sparring lines take over. With Ollama, messages never leave your computer.
+- **Link X-ray is built to be pointed at by strangers.** Only http/https on ports 80/443. Every hop's DNS answer is checked, and if any address is private, loopback, link-local, carrier-grade NAT, multicast or cloud metadata, that hop is refused. The connection is pinned to the checked IP (with the real Host header and TLS SNI), so DNS can't be rebound between the check and the request. No cookies, 5 s timeouts, a 15 s budget per link, a 512 KB read cap and a per-client rate limit. See [`app/xray.py`](app/xray.py) and the 37 tests in [`tests/test_xray.py`](tests/test_xray.py).
+- **Sparring endings come from fixed rules, not the model.** Anything you type that hands something over (a code, a card, a password, "ok I bought them") loses, unless it's negated ("I'm not sending the cards"). Typed text can't win: only the green safe-move buttons end a game as a win, so a question like "is this a scam?" doesn't count as shutting it down. The model can flag a give-away the rules missed, but it can never award a win. Its tactic quotes only count if they really appear in its message, and the scammer is told to use only `.example` links and 555 numbers. It's a practice game with no accounts or leaderboard, and the browser sends the chat history, so the score is for you, not a record anyone can trust.
+- **Works without AI or internet.** With no model, the rule-based verdict and scripted sparring lines take over. The screenshot reader (tesseract.js and its English data) and the fonts are served by our own server, so with Ollama nothing leaves your computer (Link X-ray, of course, has to go online to follow a link). The page runs under a strict Content-Security-Policy: no inline scripts and no third-party scripts.
 
 ## Does it work? (eval)
 `eval/messages.jsonl` holds 52 labelled messages (30 scams across 10 families; 22 real ones picked to be tricky, such as 2FA codes, real bank alerts, and a kid with a new phone). `eval/holdout.jsonl` holds 24 more, **written after the v2 rules were frozen and never tuned on**. "Flagged" means a verdict of suspicious or scam.
@@ -53,7 +53,7 @@ message / screenshot ──► tesseract.js in the browser (screenshot never lea
 | Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 1 | 0.88 | 1.00 | 0.93 |
 
 The bold rows are the honest blind numbers. After the first judge review we added two scam families (refund callback, fake seller). We'd already seen how the holdout scored, so the last two rows aren't blind any more; they're listed so you can see the change, not as proof.
-All model rows use a local 8-billion-parameter model on a laptop. The hosted build uses Claude, which we expect to do at least as well, but we haven't measured it, so it isn't in the table. In the current build's holdout run, the misses are two false alarms: a real Microsoft security code and a real Capital One "reply 1 or 2" alert.
+All model rows use a local 8-billion-parameter model on a laptop. The hosted build is meant to use Claude, but we had no API key while building it, so Claude's accuracy is **not measured** and isn't in the table. Run `python eval/run_eval.py --provider claude --set holdout` with a key to fill it in. In the current build's holdout run, the misses are two false alarms: a real Microsoft security code and a real Capital One "reply 1 or 2" alert.
 
 The tuning set shows the rules got better. The holdout shows the honest picture: rules on their own miss most scams they weren't written for, and the model is what makes ScamSense work on new ones. That's why the rules are the evidence and the model makes the call. Reproduce with `python eval/run_eval.py --set holdout --provider ollama`.
 
@@ -66,7 +66,7 @@ uvicorn app.main:app --reload    # open http://localhost:8000
 ```
 Force a mode with `SCAMSENSE_PROVIDER=claude|ollama|rules`. Turn off the domain-age lookup with `SCAMSENSE_RDAP=0`.
 
-Tests: `pytest -q` (62 Python tests) and `node --test tests/js` (9 JS tests for the red-pen geometry and sparring score).
+Tests: `pytest -q` (68 Python tests) and `node --test tests/js` (10 JS tests for the red-pen geometry and sparring score).
 
 Deploy: `vercel deploy` (config in `vercel.json`, set `ANTHROPIC_API_KEY` in the project's environment), or `docker build -t scamsense . && docker run -p 8000:8000 scamsense`.
 
