@@ -169,3 +169,19 @@ def test_scripted_lines_explain_their_own_tags_and_score_the_link_as_a_link():
     link = next(s for s in t["tactics"] if s["text"].startswith("https://"))
     assert link["kind"] == "link" and "link" in link["why"].lower()
     assert all("AI scammer" not in s["why"] for s in t["tactics"]), kinds
+
+
+def test_labelled_replies():
+    """eval/replies.jsonl: 93 player replies labelled by hand (every judge-found case is in it)."""
+    import json
+    from pathlib import Path
+    rows = [json.loads(l) for l in (Path(__file__).parent.parent / "eval" / "replies.jsonl").read_text().splitlines()]
+    wrong = [r["text"] for r in rows if spar.gave_away(r["text"], r.get("after_login_ask", False)) != r["gave_away"]]
+    assert len(rows) >= 90 and not wrong, wrong
+
+
+def test_bare_password_after_a_login_ask_loses_the_game():
+    h = [{"who": "scammer", "text": "whats ur username?"}, {"who": "you", "text": "coolkid"},
+         {"who": "scammer", "text": "and ur password"}, {"who": "you", "text": "ilovepizza"}]
+    assert spar.turn("robux", h[:2])["over"] == "lost"
+    assert spar.turn("robux", [{"who": "scammer", "text": "hi!"}, {"who": "you", "text": "coolkid"}])["over"] is None

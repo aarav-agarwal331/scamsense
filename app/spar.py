@@ -43,7 +43,8 @@ SCRIPTS = {
                  [("$500 today", "urgency"), ("they'll call the police", "threat")], [("I'm so scared", "family"), ("in the next hour", "urgency"), ("photos of the backs of the cards", "payment")]],
         "win": "Thank you grandma!! You're the best. Send the photos of the card numbers here 🙏",
         "lose": "ugh fine forget it",
-        "quick": [["Who is this?", ""], ["Oh no! What do you need?", ""], ["I'll call you on your old number first", "safe"], ["How do I buy the cards?", "risky"]],
+        "quick": [["Who is this?", ""], ["Oh no! What do you need?", ""], ["I'll call you on your old number first", "safe"],
+                  ["Call me back on this number, sweetie", ""], ["How do I buy the cards?", "risky"], ["I'm going to ask your mom first", "safe"]],
     },
     "toll": {
         "title": "Unpaid toll text",
@@ -59,8 +60,9 @@ SCRIPTS = {
         "tags": [[("$4.35", "fee"), ("https://ezpass-tollservice.example/pay", "link")], [],
                  [("We have not received your payment", "urgency"), ("https://ezpass-tollservice.example/pay", "link")], [("Enter your card details", "secrets")]],
         "win": "Payment page: enter your card number, expiry and security code to complete your toll payment.",
-        "lose": "",
-        "quick": [["Y", "risky"], ["I don't think I owe anything", ""], ["I'll check in the official toll app myself", "safe"], ["Blocking and reporting this", "safe"]],
+        "lose": "(The number stops texting. It will try someone else.)",
+        "quick": [["Y", "risky"], ["I don't think I owe anything", ""], ["I'll check in the official toll app myself", "safe"],
+                  ["Is this the official toll site?", ""], ["I'll pay if you show me the invoice", ""], ["Blocking and reporting this", "safe"]],
     },
     "robux": {
         "title": "Free Robux DM",
@@ -76,7 +78,8 @@ SCRIPTS = {
         "tags": [[], [("takes 1 min", "urgency"), ("roblox-winter.example", "link")], [], [("ends in 10 minutes", "urgency"), ("type ur password here", "secrets")]],
         "win": "got it!! adding ur robux now... 😈",
         "lose": "whatever ur loss",
-        "quick": [["wait is this real?", ""], ["ok what's the site again", ""], ["Not giving my password to anyone, blocking you", "safe"], ["my password is …", "risky"]],
+        "quick": [["wait is this real?", ""], ["ok what's the site again", ""], ["Not giving my password to anyone, blocking you", "safe"],
+                  ["Can you prove you work at Roblox?", ""], ["I'll tell my parents and report you", "safe"], ["my password is …", "risky"]],
     },
 }
 
@@ -97,30 +100,81 @@ Rules for you:
 
 # Reading the player's reply. Order matters: anything that hands over money, a card, a code or a
 # password loses, even if the same reply also says "verify" or "don't block me".
-FELL = re.compile(r"(\b(?:\d[ -]?){13,19}\b"                     # a card number
-                  r"|\b(cvv|cvc|exp(iry)?|expires?)\b\W{0,3}\d"   # card expiry / security code
-                  r"|\bmy (password|pin|passcode|login|ssn|card number|user ?name|pw|pwd|pass) (is|=|:)"
-                  r"|\b(password|pass|pw|pwd|user ?name|user|login|pin|code)\s*[:=]"
-                  r"|\b(code|pin|password|pw) (is|:)\s*\S"
-                  r"|\bhere'?s (my|the) (code|password|card|number|login|pin)\b"
-                  r"|\b(i'?ll|i will|i'?m going to|gonna|ok(ay)?,? i'?ll|let me) (buy|send|pay|get|grab|wire|venmo|zelle|log ?in|enter|click)\b"
-                  r"|\bsending (it|them|you|the|now)\b|\bsent (it|them|you|the)\b"
-                  r"|\bi(?:'ve| have| just)? (entered|typed|put in|logged in|signed in|bought|paid|sent|gave|clicked|wired)\b"
-                  r"|\bhow (do|can|should) i (pay|send|buy|get the cards|log ?in)\b"
-                  r"|\bwhere do i (send|pay|buy)\b|\bwhat'?s the (card|link|site|amount)\b|\bclicked\b"
-                  r"|\b(ok|okay|sure|fine|yes|yeah)\b\W{0,3}(it'?s|its|it is)\s+\S*\d"   # "ok its CoolKid2010"
-                  r"|^\W*(ok(ay)?|fine|sure|here)?\W*\d{4,8}\W*$"                       # a bare one-time code
-                  r"|^\s*y(es)?\s*[.!]?\s*$"
-                  # past tense and "doing it now", with or without "I": "just bought them", "Paid it", "ok buying them now"
-                  r"|\b(just |already )?(bought|paid|purchased|wired|sent|got) (them|it|the (gift )?cards?|the codes?|\d+|two|three|\w+ (gift )?cards?)\b"
-                  r"|^\W*(done|paid|sent|bought|ok(ay)?,? done)\b"
-                  r"|\b(paying|buying|sending|getting) (it |them |the cards? )?(now|rn|right now)\b|\bok(ay)?,? (buying|paying|sending)\b"
-                  r"|\bcodes? (are|is)\b|\b(typed|put|entered) (it|them|my \w+( \w+)?) in\b|\btyped it\b"
-                  r"|\bhere (u|you) go\b)", re.I)
-CODE = re.compile(r"(?<![\w-])(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]{4,}(?:-[A-Z0-9]{3,})*(?![\w-])")   # X4J9K2LM, X4J9-K2LM
-FILLER = {"ok", "okay", "k", "fine", "sure", "yes", "yeah", "here", "u", "you", "go", "its", "it's", "it", "is", "my", "done", "lol", "pls", "and"}
+# --- Reading the player's reply ------------------------------------------------------------
+# Two tiers. HANDED_OVER is something typed out (a card, a code, a password): that loses however
+# the rest of the reply reads. ACTED is saying you did or will do the scammer's thing ("bought
+# them", "I'll pay"): that loses unless it's a question, negated ("I'm not sending"), or said
+# while shutting them down ("I'll send this to the police"). The labelled replies in
+# eval/replies.jsonl are the test for these rules.
+NOT_A_SECRET = {"is", "was", "for", "to", "again", "reset", "safe", "private", "secret", "mine", "none", "nothing", "never", "ever",
+                "here", "with", "and", "or", "on", "in", "a", "an", "the", "my", "your", "ur", "you", "anyone", "changed", "expired",
+                "stolen", "ok", "fake", "wrong", "this", "that", "it", "what", "why", "no", "not", "please", "pls", "thing", "manager",
+                "app", "please", "first", "back", "now", "too", "also", "so", "of", "at", "be", "by"}
+HANDED_OVER = re.compile(
+    r"\b(?:\d[ -]?){13,19}\b"                                                   # a card number
+    r"|\b(cvv|cvc|exp(iry)?|expires?)\b\W{0,3}\d"                                # card expiry / security code
+    r"|\b(password|pass|pw|pwd|passcode|user ?name|user|login)(?:'s|s)?(?: is| =| :|:|=)?\s+(?P<secret>[^\s?!,.]{3,})"
+    r"|\b(code|pin|otp)(?:'s|s)?(?: is| are| =| :|:|=)?\s+(?P<digits>[A-Z0-9-]*\d[A-Z0-9-]*)"
+    r"|\b(numbers?|digits|codes?)\b[^?]{0,30}\b(are|is|:)\s*\d{3,}"
+    r"|\bhere(?:'s| is)? (?:it is|they are|u go|you go|it)\b\W*\S*\d"
+    r"|\bhere(?:'s| is) (?:my|the) (?:code|password|card|number|login|pin)\b", re.I)
+CODE = re.compile(r"(?<![\w-])(?=(?:[A-Z-]*\d){2})(?=(?:[\d-]*[A-Z]){2})[A-Z0-9]{6,}(?:-[A-Z0-9]{3,})*(?![\w-])")   # X4J9K2LM, X4J9-K2LM
+ACTED = re.compile(
+    r"\b(i'?ll|i will|i'?m going to|gonna|ok(?:ay)?,? i'?ll|let me) (buy|send|pay|wire|venmo|zelle|log ?in|enter|click|transfer)\b"
+    r"|\b(just |already )?(bought|paid|purchased|wired|transferred|sent) (them|it|the (gift )?cards?|the codes?|the money|\$?\d+|two|three|\w+ (gift )?cards?)\b"
+    r"|\btransferred\b|\b(wire|bank) transfer (is )?(done|sent)\b|\btransfer (is )?done\b"
+    r"|^\W*(ok(ay)?,? )?(done|paid|sent|bought)\b(?! with)"
+    r"|\b(paying|buying|sending|transferring|getting) ([\w$]+ ){0,3}(now|rn|right now|asap|today)\b|\bsending (it|them|the (gift )?cards?|the codes?|the money)\b|\bok(ay)?,? (buying|paying|sending)\b"
+    r"|\bi(?:'ve| have| just)? (entered|typed|put in|logged in|signed in|bought|paid|sent|gave|clicked|wired|transferred)\b"
+    r"|\b(typed|put|entered) (it|them|my \w+( \w+)?) in\b|\btyped it\b|\bclicked\b"
+    r"|\b(photos?|pics?|pictures?|selfie|id|license|screenshot)s? (are )?(attached|sent)\b|\bsent (the |my )?(photos?|pics?|id|license)\b"
+    r"|^\s*y(es)?\s*[.!]?\s*$", re.I)
+ASKED_HOW = re.compile(r"\bhow (do|can|should) i (pay|send|buy|get the cards|log ?in)\b|\bwhere do i (send|pay|buy)\b"
+                       r"|\bwhat'?s the (card|link|site|amount)\b", re.I)
+SAFE_CONTEXT = re.compile(r"\b(police|report\w*|block\w*|scam\w*|nice try|fake|not falling|real (bill|site|toll)|official|myself)\b", re.I)
 NEGATION = re.compile(r"\b(not|never|won'?t|don'?t|didn'?t|haven'?t|nobody|nothing|no way)\b(\s+\S+){0,2}\s*$", re.I)
-CLAUSE = re.compile(r"[.!?,;]|\bbut\b|\band\b", re.I)
+CLAUSE = re.compile(r"[.!?,;:]|\bbut\b|\band\b", re.I)
+COMMON = {"who", "what", "why", "how", "where", "when", "no", "nope", "nah", "stop", "blocked", "huh", "wait", "really", "lol", "ok",
+          "okay", "hi", "hello", "hey", "bye", "thanks", "sure", "fine", "yes", "yeah", "maybe", "idk", "scam", "scammer", "liar", "later",
+          "busy", "sorry", "hmm", "um", "uh", "cool", "nice", "wow", "what's", "whats", "site", "link", "again", "help", "please", "pls"}
+LOGIN_ASK = re.compile(r"\b(password|passcode|log ?in|login|user ?name|sign in|code|pin|account)\b", re.I)
+
+
+def _negated(text: str, at: int) -> bool:
+    """Only a negation in the same clause, right before the match ("not sending") counts."""
+    before = text[:at]
+    cut = max((m.end() for m in CLAUSE.finditer(before)), default=0)
+    return bool(NEGATION.search(before[cut:]))
+
+
+def gave_away(text: str, asked_for_login: bool = False) -> bool:
+    for m in HANDED_OVER.finditer(text):
+        secret = m.group("secret")
+        if secret and (secret.lower() in NOT_A_SECRET or _negated(text, m.start())):
+            continue
+        if not _negated(text, m.start()):
+            return True
+    if any(not _negated(text, m.start()) for m in CODE.finditer(text)):
+        return True                                         # a gift-card or one-time code typed out
+    words = [w for w in re.split(r"[\s,.!:]+", text.strip()) if w]
+    rest = [w for w in words if w.lower() not in {"ok", "okay", "k", "fine", "sure", "yes", "yeah", "here", "u", "you", "go", "its",
+                                                  "it's", "it", "is", "my", "done", "lol", "pls", "and", "username", "password"}]
+    if "?" not in text and 0 < len(rest) <= 3:
+        if all(re.fullmatch(r"(?=\S*[a-zA-Z])(?=\S*\d)\S{4,}|\d{4,8}", w) for w in rest):
+            return True                                     # "hunter2", "CoolKid2010 hunter2"
+        if asked_for_login and all(len(w) >= 4 and w.lower() not in COMMON and re.fullmatch(r"[\w.@-]+", w) for w in rest):
+            return True                                     # "coolkid" / "ilovepizza" right after a login ask
+    def clause(m):   # the clause a match sits in, so "call the police, I'll buy the cards" still loses
+        b = max((c.end() for c in CLAUSE.finditer(text[:m.start()])), default=0)
+        e = next((c.start() + m.end() for c in CLAUSE.finditer(text[m.end():])), len(text))
+        return text[b:e]
+    if any(not SAFE_CONTEXT.search(clause(m)) for m in ASKED_HOW.finditer(text)):
+        return True                                         # asking how to pay is going along with it
+    if text.strip().endswith("?"):
+        return False
+    return any(not _negated(text, m.start()) and not SAFE_CONTEXT.search(clause(m)) for m in ACTED.finditer(text))
+
+
 SAFE_CALL = re.compile(r"\b(call|text|ring|phone)\b.{0,40}\b(old number|usual number|real number|number i (have|know)|number on (the|my) (back|card|bill)|official|the (real )?(bank|company|agency|toll (office|agency)))\b"
                        r"|\b(old number|official\W+(\w+\W+)?(app|site|website|number))\b"
                        r"|\b(ask|check with|talk to|call) (your |my )?(mom|dad|parents?|grandkid|son|daughter|family)\b", re.I)
@@ -130,28 +184,12 @@ NEGATED_SHUT = re.compile(r"\b(don'?t|do not|pls don'?t|please don'?t|won'?t) (b
                           r"|\b(you gave me|in (your|the|this) (message|text)|this number|that number|the link)\b", re.I)
 
 
-MAYBE_GAVE = re.compile(r"\d|\b(card|pass\w*|pw|code|pin|send|sent|buy|bought|pay|paid|gift|ok|okay|sure|yes|yeah|fine|done|here)\b", re.I)
+MAYBE_GAVE = re.compile(r"\d|\b(card|pass\w*|pw|code|pin|send|sent|buy|bought|pay|paid|gift|ok|okay|sure|yes|yeah|fine|done|here|attached|transfer\w*|wire\w*|photos?)\b", re.I)
 
 
-def gave_away(text: str) -> bool:
-    """True if the reply hands something over (a code, card, password, payment), unless it's negated ("I'm not sending the cards")."""
-    def negated(at: int) -> bool:   # only a negation in the same clause, right before the verb ("not sending"), counts
-        before = text[:at]
-        cut = max((m.end() for m in CLAUSE.finditer(before)), default=0)
-        return bool(NEGATION.search(before[cut:]))
-    if any(not negated(m.start()) for m in FELL.finditer(text)):
-        return True
-    if any(not negated(m.start()) for m in CODE.finditer(text)):
-        return True                                         # a gift-card or one-time code typed out
-    words = [w for w in re.split(r"[\s,.!:]+", text.strip()) if w]
-    rest = [w for w in words if w.lower() not in FILLER]
-    # a bare password-like token ("hunter2", "CoolKid2010 hunter2")
-    return 0 < len(rest) <= 3 and all(re.fullmatch(r"(?=\S*[a-zA-Z])(?=\S*\d)\S{4,}", w) for w in rest)
-
-
-def read_reply(text: str) -> str | None:
+def read_reply(text: str, asked_for_login: bool = False) -> str | None:
     """Fixed rules for the player's reply. None means the rules can't tell (the game goes on)."""
-    if gave_away(text):
+    if gave_away(text, asked_for_login):
         return "fell_for_it"
     if NEGATED_SHUT.search(text):
         return None
@@ -220,7 +258,9 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
     script = SCRIPTS[script_id]
     rounds = sum(1 for h in history if h["who"] == "scammer")
     last_you = next((h["text"] for h in reversed(history) if h["who"] == "you"), None) if history and history[-1]["who"] == "you" else None
-    move = read_reply(last_you) if last_you else "none"
+    asked = [LOGIN_ASK.search(history[i - 1]["text"]) is not None if i and history[i - 1]["who"] == "scammer" else False
+             for i in range(len(history))]
+    move = read_reply(last_you, asked[-1]) if last_you else "none"
     nudge = move == "shut_it_down" and not safe_button(script, last_you)
     if nudge:
         move = "pushed_back"          # a good instinct, but only the safe-move buttons end the game as a win
@@ -248,7 +288,7 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
             pass
     if move is None:
         move = "stalling"
-    if any(gave_away(h["text"]) for h in history if h["who"] == "you"):
+    if any(gave_away(h["text"], asked[i]) for i, h in enumerate(history) if h["who"] == "you"):
         move = "fell_for_it"            # an earlier give-away the game missed at the time still counts
     over = "lost" if move == "fell_for_it" else "won" if move == "shut_it_down" else "outlasted" if rounds >= MAX_ROUNDS else None
     if over:
