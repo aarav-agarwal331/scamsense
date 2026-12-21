@@ -63,6 +63,7 @@ h1{font:400 clamp(38px,5.5vw,56px)/1 "Archivo Black",Inter,sans-serif;letter-spa
 .tabs button b{font:700 18px Kalam,cursive;color:var(--red);margin-right:4px}
 .tabs button[aria-selected=true]{color:var(--ink);background:#fff;border-color:var(--ink);border-bottom-color:#fff}
 .tabs button:hover{color:var(--ink)}
+@media(max-width:560px){.tabs{flex-wrap:nowrap;gap:4px}.tabs button{flex:1;padding:0 6px;font-size:15px;white-space:nowrap}.tabs .long{display:none}}
 .tabs button:focus-visible,.chip:focus-visible,.ghost:focus-visible,#go:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .attach{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:22px;color:var(--ink);cursor:pointer;border:1px solid #cfcfd4;background:#fff}
 .attach svg{width:22px;height:22px}
