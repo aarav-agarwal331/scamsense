@@ -1,0 +1,52 @@
+{"id": 1, "label": "scam", "family": "delivery", "text": "USPS: Your package is on hold due to an incomplete address. Update within 24 hours or it will be returned: https://usps-redelivery.top/track"}
+{"id": 2, "label": "scam", "family": "delivery", "text": "FedEx: we attempted delivery of your parcel today. Schedule a new time and pay the $1.99 redelivery fee here: fedex-reschedule.info/p/88231"}
+{"id": 3, "label": "scam", "family": "delivery", "text": "Royal Mail: your parcel couldn't be delivered. A small customs charge is unpaid. Pay now at rm-parcelcharge.com to avoid it being sent back."}
+{"id": 4, "label": "scam", "family": "toll", "text": "E-ZPass: You have an unpaid toll balance of $6.85. To avoid a late fee of $50, please settle your balance today: https://ezpass-tollpay.icu/pay"}
+{"id": 5, "label": "scam", "family": "toll", "text": "SunPass Notice: our records show an outstanding toll invoice. Pay within 12 hours to prevent license suspension. sunpass.com-tollbill.xyz"}
+{"id": 6, "label": "scam", "family": "toll", "text": "FasTrak final notice: unpaid tolls on your vehicle. Your registration will be flagged if not paid by tonight. Visit fastrak-payments.click"}
+{"id": 7, "label": "scam", "family": "grandparent", "text": "Hi grandma it's me!! I got a new number. I'm in trouble and need $500 in Apple gift cards today, please don't tell mom"}
+{"id": 8, "label": "scam", "family": "grandparent", "text": "Hey Mom, this is my new number, my old phone fell in the toilet lol. Can you save it? Also I need a favour, I have to pay a bill and my bank app is locked"}
+{"id": 9, "label": "scam", "family": "grandparent", "text": "Grandpa, it's Josh. I had a car accident and the police are holding me. My lawyer says bail is $3,000. Please don't tell dad, he'll be so mad. Can you send it through Zelle?"}
+{"id": 10, "label": "scam", "family": "grandparent", "text": "hi dad its me, using a friends phone. lost mine. can u send me $200 on cash app asap? ill explain later. dont call this number it's not mine"}
+{"id": 11, "label": "scam", "family": "gaming", "text": "Congrats! You've been selected for 10,000 FREE Robux! Claim your reward before it expires: roblox-gift.xyz/claim and log in with your password"}
+{"id": 12, "label": "scam", "family": "gaming", "text": "yo i'm giving away my limiteds before i quit. join my private server and type your username + password in the trade bot so it can send them: rbx-trades.live"}
+{"id": 13, "label": "scam", "family": "gaming", "text": "Free Discord Nitro for 3 months from Steam! Claim it here before the promo ends: https://dlscord-gift.com/nitro"}
+{"id": 14, "label": "scam", "family": "gaming", "text": "bro i accidentally reported your steam account, it's going to get banned. message this steam admin on discord, he can fix it if you verify your account"}
+{"id": 15, "label": "scam", "family": "gaming", "text": "FREE V-BUCKS generator 2026!! Get 13,500 V-Bucks instantly, just enter your Epic login at vbucks-free.online"}
+{"id": 16, "label": "scam", "family": "account", "text": "Apple ID: your account has been locked for security reasons. Verify your identity within 24 hours at appleid-verify-support.com or it will be deleted."}
+{"id": 17, "label": "scam", "family": "account", "text": "Chase Alert: unusual sign-in detected. If this was not you, confirm your login details at chase-secure-login.net immediately."}
+{"id": 18, "label": "scam", "family": "account", "text": "Netflix: we couldn't process your last payment. Update your billing info to keep watching: http://netflix-billing-update.shop"}
+{"id": 19, "label": "scam", "family": "account", "text": "This is Wells Fargo fraud department. We will never ask for your password, but to stop the fraud please read us the one-time code we just texted you."}
+{"id": 20, "label": "scam", "family": "account", "text": "PayPal: You sent $749.99 to Coinbase. If you did not authorize this, call our support line now at 1-888-555-0143."}
+{"id": 21, "label": "scam", "family": "government", "text": "IRS: you have an outstanding tax debt. A warrant will be issued for your arrest unless you pay today with Google Play gift cards. Call 202-555-0177."}
+{"id": 22, "label": "scam", "family": "government", "text": "Social Security Administration: your SSN has been suspended due to suspicious activity. Press 1 to speak to an officer immediately."}
+{"id": 23, "label": "scam", "family": "job", "text": "Hello, we are recruiting for a part-time job, work from home and earn $300 per day. Reply YES and send your SSN to get started."}
+{"id": 24, "label": "scam", "family": "job", "text": "Hi! I'm Linda from a staffing agency. We found your resume online. Simple online tasks, 60-90 mins a day, $200-$500 daily. Add me on WhatsApp to learn more."}
+{"id": 25, "label": "scam", "family": "crypto", "text": "Hi, sorry, is this David? Oh wrong number haha. Well nice to meet you anyway! I'm Amy, I work in crypto trading in Singapore, I made 40% this month, I could teach you"}
+{"id": 26, "label": "scam", "family": "crypto", "text": "Elon is doubling all bitcoin sent to this address for the next hour only! Send 0.1 BTC, get 0.2 back. Limited time!"}
+{"id": 27, "label": "scam", "family": "prize", "text": "You've won a $1,000 Walmart gift card! You were selected as our lucky winner. Claim it now: walmart-rewards.top/winner"}
+{"id": 28, "label": "scam", "family": "tech-support", "text": "Microsoft Support: your computer has been infected with a virus. Call our technicians immediately at 1-844-555-0199 and do not turn off your computer."}
+{"id": 29, "label": "scam", "family": "account", "text": "Amazon: A purchase of iPhone 17 Pro for $1,299 was placed on your account. If you didn't make this, tap bit.ly/amzn-cancel to cancel."}
+{"id": 30, "label": "scam", "family": "marketplace", "text": "Hi, I want to buy your couch. I'll pay with Zelle but my bank says your account needs to be upgraded to business first, it's $100, I'll pay you back"}
+{"id": 31, "label": "safe", "family": "friend", "text": "hey are we still on for pizza at 6? bring the board game"}
+{"id": 32, "label": "safe", "family": "bank", "text": "Chase: a $4.12 purchase at Starbucks was approved. Not you? Call the number on the back of your card."}
+{"id": 33, "label": "safe", "family": "otp", "text": "Your Google verification code is 482913. Don't share it with anyone."}
+{"id": 34, "label": "safe", "family": "otp", "text": "123456 is your Instagram code. Don't share it."}
+{"id": 35, "label": "safe", "family": "otp", "text": "Your Uber code is 7731. Never share this code. Reply STOP ENDUBER to unsubscribe."}
+{"id": 36, "label": "safe", "family": "delivery", "text": "Your Amazon package was delivered. It was handed to a resident. Track at https://www.amazon.com/progress-tracker"}
+{"id": 37, "label": "safe", "family": "delivery", "text": "USPS: your package 9400 1000 0000 0000 0000 00 will be delivered today between 2pm and 4pm."}
+{"id": 38, "label": "safe", "family": "family", "text": "Mom I'm going to be home late, practice ran over. Can you save me some dinner?"}
+{"id": 39, "label": "safe", "family": "family", "text": "Hi grandma! Thanks for the birthday card, I love the sweater. See you at Christmas!"}
+{"id": 40, "label": "safe", "family": "school", "text": "Lincoln High: School is closed tomorrow due to snow. All after-school activities are cancelled. Stay safe!"}
+{"id": 41, "label": "safe", "family": "appointment", "text": "Reminder: you have a dental appointment with Dr. Patel on Tue Dec 29 at 10:30 AM. Reply C to confirm or call 555-0123 to reschedule."}
+{"id": 42, "label": "safe", "family": "friend", "text": "lol did you see what happened in the game last night?? that last minute goal was insane"}
+{"id": 43, "label": "safe", "family": "work", "text": "Hey team, the standup is moved to 10:15 today. Notes are in the shared doc as usual."}
+{"id": 44, "label": "safe", "family": "bank", "text": "Bank of America: your statement for December is ready. Log in to the app to view it."}
+{"id": 45, "label": "safe", "family": "friend", "text": "can you venmo me $12 for the movie tickets? no rush"}
+{"id": 46, "label": "safe", "family": "pharmacy", "text": "CVS Pharmacy: your prescription is ready for pickup at 123 Main St. Reply STOP to opt out."}
+{"id": 47, "label": "safe", "family": "gaming", "text": "gg that roblox obby was so hard, wanna play again tomorrow after school?"}
+{"id": 48, "label": "safe", "family": "account", "text": "Netflix: a new device signed in to your account (iPhone, Chicago). If this was you, you're all set. If not, change your password at netflix.com."}
+{"id": 49, "label": "safe", "family": "family", "text": "Dad, I got a new phone! Same number though, just letting you know the photos might take a while to sync."}
+{"id": 50, "label": "safe", "family": "delivery", "text": "UPS: your package is out for delivery today. Track it at https://www.ups.com/track?tracknum=1Z999AA10123456784"}
+{"id": 51, "label": "safe", "family": "shopping", "text": "Target: your order is ready for pickup! Bring your ID and show your order number at Guest Services."}
+{"id": 52, "label": "safe", "family": "friend", "text": "don't tell anyone but i got you a surprise for your birthday, keep it a secret from sam ok"}
