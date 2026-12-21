@@ -43,6 +43,8 @@ def run(url, routes, table, **kw):
     ("http://[::1]/", "private network"),
     ("http://169.254.169.254/latest/meta-data/", "metadata"),
     ("http://[::ffff:10.0.0.1]/", "private network"),
+    ("http://example.com:99999/", "broken address"),
+    ("http://[not-an-ip/", "broken address"),
 ])
 def test_refuses_bad_targets_before_any_request(url, why):
     r = xr.xray(url, transport=net({}), resolver=dns({}), age_fetch=NO_AGE)

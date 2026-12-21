@@ -78,7 +78,11 @@ def resolve_public(host: str, port: int, resolver=socket.getaddrinfo) -> str:
 
 
 def vet_url(url: str) -> tuple:
-    p = urlsplit(url)
+    try:
+        p = urlsplit(url)
+        p.port  # raises on a junk port like :99999
+    except ValueError:
+        raise Blocked("has a broken address")
     if p.scheme not in ("http", "https"):
         raise Blocked(f"isn't a web link ({p.scheme or 'no scheme'}:)")
     if p.username or p.password or "@" in p.netloc:

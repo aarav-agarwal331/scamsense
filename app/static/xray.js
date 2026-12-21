@@ -49,7 +49,7 @@ function hopCard(h, i, last) {
     li.append(arrow);
   }
   const card = el("div", "card");
-  const u = new URL(h.url);
+  let u; try { u = new URL(h.url); } catch { u = { host: "", pathname: h.url, search: "" }; }
   const top = el("div", "hoptop");
   top.append(el("span", "step", String(i + 1)), el("b", "dom", h.host || u.host || h.url));
   const code = h.end === "blocked" ? "STOPPED" : h.end === "error" ? "NO ANSWER" : h.status ? String(h.status) : "";
