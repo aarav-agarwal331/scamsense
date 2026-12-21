@@ -68,3 +68,16 @@ def test_page_is_served_with_a_strict_csp_and_no_third_party_assets():
         loads = re.findall(r"""(?:src=|href=|url\(|const [A-Z]+ = )["']?(https?://[^"')\s]+)""", (static / f).read_text())
         assert not loads, (f, loads)
     assert client.get("/vendor/tesseract/lang/eng.traineddata.gz").status_code == 200
+
+
+def test_a_one_step_model_answer_is_topped_up(monkeypatch):
+    import app.main as m
+    from app.schema import Verdict
+    class One:
+        name = "tiny"
+        def judge(self, text, a):
+            return Verdict(risk="scam", scam_type="toll", summary="Scam.", red_flags=[], what_to_do=["Don't tap the link."],
+                           safe_reply="", family_alert="")
+    monkeypatch.setattr(m, "provider", One())
+    steps = TestClient(app).post("/api/check", json={"text": GRANDKID}).json()["verdict"]["what_to_do"]
+    assert len(steps) >= 2 and steps[0] == "Don't tap the link."

@@ -90,7 +90,16 @@ def check(body: Check, req: Request, quick: bool = False):
         v, used = provider.judge(body.text, a), provider.name
     except Exception:
         v, used = RulesProvider().judge(body.text, a), "rules (model unavailable)"
-    return Result(verdict=v, analysis=a, provider=used)
+    return Result(verdict=_enough_steps(v, RulesProvider().judge(body.text, a)), analysis=a, provider=used)
+
+
+def _enough_steps(v, rules):
+    """Small models sometimes give a single step; top it up from the rule-based advice."""
+    if len(v.what_to_do) >= 2:
+        return v
+    seen = {t.lower() for t in v.what_to_do}
+    extra = [t for t in rules.what_to_do + ([RulesProvider.REPORT] if v.risk != "safe" else []) if t.lower() not in seen]
+    return v.model_copy(update={"what_to_do": (v.what_to_do + extra)[:4]})
 
 
 class XrayIn(BaseModel):

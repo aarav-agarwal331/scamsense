@@ -68,6 +68,7 @@ class OllamaProvider:
 class RulesProvider:
     """No AI: builds the verdict from the deterministic checks alone."""
     name = "rules"
+    REPORT = "Report it: forward the text to 7726 (SPAM), then delete it."
     ADVICE = {
         "link": "Don't tap the link. If it claims to be a company, open their official app or type their website yourself.",
         "payment": "No real company or government agency asks to be paid in gift cards, crypto or wire transfers.",
