@@ -54,3 +54,17 @@ def test_api_rules_mode():
 def test_api_quick_mode_answers_from_rules():
     r = TestClient(app).post("/api/check?quick=1", json={"text": GRANDKID})
     assert r.status_code == 200 and r.json()["provider"] == "rules (quick)" and r.json()["verdict"]["risk"] == "scam"
+
+
+def test_page_is_served_with_a_strict_csp_and_no_third_party_assets():
+    from pathlib import Path
+    client = TestClient(app)
+    r = client.get("/")
+    csp = r.headers["content-security-policy"]
+    assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp and "unsafe-inline" not in csp
+    static = Path(__file__).resolve().parent.parent / "app" / "static"
+    for f in ["index.html", "app.js", "xray.js", "spar.js", "redpen.js", "style.css"]:
+        import re
+        loads = re.findall(r"""(?:src=|href=|url\(|const [A-Z]+ = )["']?(https?://[^"')\s]+)""", (static / f).read_text())
+        assert not loads, (f, loads)
+    assert client.get("/vendor/tesseract/lang/eng.traineddata.gz").status_code == 200

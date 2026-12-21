@@ -22,6 +22,20 @@ class Check(BaseModel):
 _hits: dict = defaultdict(deque)
 
 
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; "
+       "img-src 'self' blob: data:; style-src 'self'; font-src 'self'; "
+       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+
+@app.middleware("http")
+async def security_headers(req: Request, call_next):
+    resp = await call_next(req)
+    resp.headers["Content-Security-Policy"] = CSP
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    return resp
+
+
 def client_ip(req: Request) -> str:
     """The client's address as our own proxy saw it. A client can put anything in the *left* of
     X-Forwarded-For, so only the right-most entry (added by the platform's proxy) or the

@@ -9,7 +9,7 @@ const EXAMPLES = [
 ];
 const STAMP = { scam: "SCAM", suspicious: "CAREFUL", safe: "LOOKS OK" };
 const HEAD = { scam: "This is almost certainly a scam.", suspicious: "Be careful with this one.", safe: "Nothing here looks like a scam." };
-const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
+const OCR = "/vendor/tesseract/";   // tesseract.js 7 + English data, served from our own server (no CDN)
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const SVG = (tag, attrs) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
 window.ScamSense = { $, el, SVG };
@@ -78,11 +78,11 @@ async function checkText() {
 // ---------- screenshots ----------
 let ocrWorker = null;
 function loadScript(src) {
-  return new Promise((ok, fail) => { const s = el("script"); s.src = src; s.onload = ok; s.onerror = () => fail(new Error("Couldn't load the screenshot reader. Check your connection, or paste the text instead.")); document.head.append(s); });
+  return new Promise((ok, fail) => { const s = el("script"); s.src = src; s.onload = ok; s.onerror = () => fail(new Error("Couldn't load the screenshot reader. Paste the text instead.")); document.head.append(s); });
 }
 async function reader(onProgress) {
-  if (!window.Tesseract) await loadScript(TESSERACT);
-  if (!ocrWorker) ocrWorker = await Tesseract.createWorker("eng", 1, { logger: (m) => m.status === "recognizing text" && onProgress(m.progress) });
+  if (!window.Tesseract) await loadScript(OCR + "tesseract.min.js");
+  if (!ocrWorker) ocrWorker = await Tesseract.createWorker("eng", 1, { workerPath: OCR + "worker.min.js", corePath: OCR, langPath: OCR + "lang", logger: (m) => m.status === "recognizing text" && onProgress(m.progress) });
   return ocrWorker;
 }
 
