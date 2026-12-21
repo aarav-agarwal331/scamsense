@@ -8,6 +8,8 @@ from .analyzers import analyze
 from .providers import RulesProvider, pick_provider
 from .schema import Result
 from . import xray as xr
+from . import spar as sp
+from typing import Literal
 
 app = FastAPI(title="ScamSense")
 provider = pick_provider()
@@ -71,6 +73,27 @@ def xray(body: XrayIn, req: Request):
 def xray_sample():
     """A recorded toll-scam chain, run through the real X-ray code with a fake network."""
     return xr.sample()
+
+
+class Line(BaseModel):
+    who: Literal["scammer", "you"]
+    text: str = Field(max_length=600)
+
+
+class SparIn(BaseModel):
+    script: Literal["grandkid", "toll", "robux"]
+    history: list[Line] = Field(default_factory=list, max_length=20)
+
+
+@app.get("/api/spar/scripts")
+def spar_scripts():
+    return {k: {"title": v["title"], "you_are": v["you_are"], "sender": v["sender"]} for k, v in sp.SCRIPTS.items()}
+
+
+@app.post("/api/spar")
+def spar(body: SparIn, req: Request):
+    _rate_limit(req, per_min=40)
+    return sp.turn(body.script, [h.model_dump() for h in body.history], provider)
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="static")

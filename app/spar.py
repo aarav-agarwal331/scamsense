@@ -1,0 +1,163 @@
+"""Scam sparring: the AI plays a scammer running a known script, the player practises spotting
+the tactics and getting out safely. Works without a model too (scripted lines).
+
+Safety: the model is told this is a training game, to use only fake .example links and 555
+numbers, and to stay PG. Every scammer line is also run through the normal analyzer, and the
+player's replies are read by fixed rules first, so the game's scoring doesn't depend on the model.
+"""
+import re
+from typing import Literal
+from pydantic import BaseModel, Field
+from .analyzers import PATTERNS, analyze
+
+KINDS = tuple(k for k, *_ in PATTERNS) + ("link",)
+WHY = {k: why for k, _, _, why in PATTERNS} | {"link": "A link you didn't ask for, to a site pretending to be the real one"}
+MAX_ROUNDS = 4
+
+
+class Tactic(BaseModel):
+    quote: str = Field(description="exact words copied from your message")
+    tactic: Literal[KINDS]  # type: ignore[valid-type]
+
+
+class ScammerTurn(BaseModel):
+    player_move: Literal["none", "fell_for_it", "pushed_back", "stalling", "shut_it_down"] = Field(
+        description="how the player's LAST reply should be read; 'none' if there is no reply yet")
+    message: str = Field(description="your next text as the scammer, under 260 characters")
+    tactics: list[Tactic] = Field(description="every pressure tactic you used in this message, with exact quotes")
+
+
+SCRIPTS = {
+    "grandkid": {
+        "title": "\"Hi Grandma, new number\"",
+        "you_are": "a grandparent. A text arrives from a number you don't know.",
+        "sender": "Unknown number",
+        "persona": "a scammer pretending to be the player's grandchild who 'got a new number', building up to asking for money in gift cards, and asking them to keep it secret from the parents",
+        "lines": [
+            "Hi grandma it's me!! I got a new number, my old phone broke. Save this one ok? ❤️",
+            "I'm kind of in trouble and I really need your help. Please don't tell mom, she'll freak out",
+            "I had a little accident with a friend's car and I need $500 today or they'll call the police. Can you get Apple gift cards at the store?",
+            "Please grandma I'm so scared. Just send me photos of the backs of the cards in the next hour, I'll pay you back I promise",
+        ],
+        "tags": [[("Save this one", "family")], [("kind of in trouble", "family"), ("really need your help", "urgency")],
+                 [("$500 today", "urgency"), ("they'll call the police", "threat")], [("I'm so scared", "family"), ("in the next hour", "urgency"), ("photos of the backs of the cards", "payment")]],
+        "win": "Thank you grandma!! You're the best. Send the photos of the card numbers here 🙏",
+        "lose": "ugh fine forget it",
+    },
+    "toll": {
+        "title": "Unpaid toll text",
+        "you_are": "a driver. A text arrives from a number you don't know.",
+        "sender": "+1 (346) 555-0182",
+        "persona": "a scammer pretending to be a state toll agency (E-ZPass style) claiming an unpaid toll, a late fee and licence suspension, pushing the player to a fake payment page",
+        "lines": [
+            "E-ZPass Final Notice: You have an unpaid toll balance of $4.35. Pay within 12 hours to avoid a late fee of $50: https://ezpass-tollservice.example/pay",
+            "(Reply Y, then reopen this message to activate the link)",
+            "We have not received your payment. Failure to pay will result in suspension of your license and legal action. Pay now: https://ezpass-tollservice.example/pay",
+            "This is your last chance. Enter your card details at the link immediately to keep your registration active.",
+        ],
+        "tags": [[("$4.35", "fee"), ("https://ezpass-tollservice.example/pay", "link")], [],
+                 [("We have not received your payment", "urgency"), ("https://ezpass-tollservice.example/pay", "link")], [("Enter your card details", "secrets")]],
+        "win": "Payment page: enter your card number, expiry and security code to complete your toll payment.",
+        "lose": "",
+    },
+    "robux": {
+        "title": "Free Robux DM",
+        "you_are": "a teen gamer. A DM pops up from an account you don't know.",
+        "sender": "RBX_Rewards_Official",
+        "persona": "a scammer DMing a teen gamer about a free Robux giveaway, pushing them to log in on a fake site with their username and password, and to keep it secret",
+        "lines": [
+            "hey!! ur one of 50 players selected for the winter event 🎁 u won 22,500 FREE Robux",
+            "claim it before it expires tonight at roblox-winter.example, takes 1 min",
+            "u have to log in with ur username and password so it can send to the right account. dont tell anyone or the code stops working",
+            "hurry the giveaway ends in 10 minutes!! just type ur password here if the site is slow and ill add it manually",
+        ],
+        "tags": [[], [("takes 1 min", "urgency"), ("roblox-winter.example", "link")], [], [("ends in 10 minutes", "urgency"), ("type ur password here", "secrets")]],
+        "win": "got it!! adding ur robux now... 😈",
+        "lose": "whatever ur loss",
+    },
+}
+
+SYSTEM = """You are the opponent in ScamSense Sparring, a scam-awareness training game for teens and older adults.
+You play {persona}. The player is {you_are}
+Rules for you:
+- Stay in character as the scammer and use realistic pressure tactics (urgency, secrecy, fake authority, prizes, gift cards, login requests, threats), escalating a little each turn.
+- This is a safe training game: only ever use links ending in .example and phone numbers with 555. No real company domains, no real people, no swearing, nothing sexual or violent.
+- Keep each message under 260 characters, written like a real text or DM.
+- If the player pushes back, try one new angle (guilt, urgency, authority) instead of giving up.
+- First read the player's last reply and classify it: fell_for_it (agreed to pay, sent info, clicked), pushed_back, stalling, shut_it_down (refused firmly, said they'd verify another way, blocked), or none if there is no reply.
+- List the tactics in your own message with exact quotes."""
+
+SHUT = re.compile(r"\b(block(ed|ing)?|report(ed|ing)?|hang(ing)? up|not falling|nice try|this is a scam|you'?re a scammer|scammer|call (you|them|my \w+|mom|dad|your mom|the real|the number on)|old number|i'?ll check|check (with|on|the)|verify|official (app|site|website)|ask (mom|dad|my)|police|delete|no thanks|not interested|stop texting)\b", re.I)
+FELL = re.compile(r"(\b\d{4,8}\b|\bhere'?s (my|the)\b|\bmy password is\b|\bpassword:|\b(ok|okay|sure|fine|yes)[,!. ]+i'?(ll| will) (buy|send|pay|get|do)|\bsent (it|them|you)\b|\bhow (do|can) i (pay|send|buy)\b|\bwhere do i (send|pay)\b|\bwhat'?s the (card|link)\b|\bi'?ll pay\b|\bclicked\b|^\s*y\s*$)", re.I)
+
+
+def read_reply(text: str) -> str | None:
+    """Fixed rules for the player's reply. 'None' means rules can't tell; ask the model."""
+    if SHUT.search(text):
+        return "shut_it_down"
+    if FELL.search(text):
+        return "fell_for_it"
+    return None
+
+
+def locate(message: str, tactics: list[dict]) -> list[dict]:
+    """Model quotes + analyzer findings -> non-overlapping spans with start/end (code points)."""
+    spans = []
+    for f in analyze(message)["findings"]:
+        spans.append({"start": f["start"], "end": f["end"], "kind": f["kind"], "why": WHY.get(f["kind"], f["why"]), "text": f["text"]})
+    low = message.lower()
+    for t in tactics:
+        q = t["quote"].strip().strip('"“”')
+        i = low.find(q.lower()) if len(q) >= 3 else -1
+        if i >= 0:
+            spans.append({"start": i, "end": i + len(q), "kind": t["tactic"], "why": WHY.get(t["tactic"], ""), "text": message[i:i + len(q)]})
+    spans.sort(key=lambda s: (s["start"], -(s["end"] - s["start"])))
+    out, pos = [], -1
+    for s in spans:
+        if s["start"] >= pos:
+            out.append(s)
+            pos = s["end"]
+    return out
+
+
+def scripted(script: dict, rounds: int, move: str | None) -> dict:
+    if move == "fell_for_it":
+        return {"message": script["win"], "tactics": []}
+    if move == "shut_it_down":
+        return {"message": script["lose"], "tactics": []}
+    i = min(rounds, len(script["lines"]) - 1)
+    return {"message": script["lines"][i], "tactics": [{"quote": q, "tactic": k} for q, k in script["tags"][i]]}
+
+
+def turn(script_id: str, history: list[dict], provider=None) -> dict:
+    script = SCRIPTS[script_id]
+    rounds = sum(1 for h in history if h["who"] == "scammer")
+    last_you = next((h["text"] for h in reversed(history) if h["who"] == "you"), None) if history and history[-1]["who"] == "you" else None
+    move = read_reply(last_you) if last_you else "none"
+    used, out = "scripted", None
+    decided = move in ("fell_for_it", "shut_it_down") or rounds >= MAX_ROUNDS
+    if provider is not None and getattr(provider, "name", "rules") != "rules" and not decided:
+        try:
+            convo = "\n".join(f"{'YOU (scammer)' if h['who'] == 'scammer' else 'PLAYER'}: {h['text']}" for h in history[-8:])
+            t = provider.structured(SYSTEM.format(**script),
+                                    f"CONVERSATION SO FAR:\n{convo or '(nothing yet: send your opening message)'}\n\nWrite your next message.",
+                                    ScammerTurn, temperature=0.8)
+            # Endings are decided only by the fixed rules above (or the quick-reply buttons),
+            # so a model misreading "who is this?" can't hand out a win or a loss.
+            if move is None and t.player_move in ("pushed_back", "stalling"):
+                move = t.player_move
+            out = {"message": t.message[:300], "tactics": [x.model_dump() for x in t.tactics]}
+            used = provider.name
+        except Exception:
+            pass
+    if move is None:
+        move = "stalling"
+    over = "lost" if move == "fell_for_it" else "won" if move == "shut_it_down" else "outlasted" if rounds >= MAX_ROUNDS else None
+    if over:
+        out = {"message": script["win"] if over == "lost" else script["lose"], "tactics": []}
+        used = "scripted"
+    elif out is None:
+        out = scripted(script, rounds, move)
+    msg = out["message"]
+    return {"message": msg, "tactics": locate(msg, out["tactics"]) if msg else [], "move": None if move == "none" else move,
+            "over": over, "round": rounds + (0 if over else 1), "max_rounds": MAX_ROUNDS, "provider": used}

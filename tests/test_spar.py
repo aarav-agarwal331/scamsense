@@ -1,0 +1,91 @@
+"""Scam sparring: endings come from fixed rules, scripted play works with no model, and model
+output is checked before it is used."""
+from fastapi.testclient import TestClient
+from app import spar
+from app.main import app
+
+
+class FakeModel:
+    name = "fake"
+
+    def __init__(self, message="Hi grandma it's me, new number! Don't tell mom ok?", tactics=None, move="stalling", fail=False):
+        self.message, self.move, self.fail = message, move, fail
+        self.tactics = tactics if tactics is not None else [{"quote": "Don't tell mom", "tactic": "secrecy"}, {"quote": "not in the message", "tactic": "urgency"}]
+        self.calls = 0
+
+    def structured(self, system, user, schema, **kw):
+        self.calls += 1
+        if self.fail:
+            raise TimeoutError("model down")
+        assert ".example" in system and "555" in system          # the safety rules are always sent
+        return schema(player_move=self.move, message=self.message, tactics=self.tactics)
+
+
+def test_reply_rules():
+    for t in ["I'll call you on your old number first", "Blocking and reporting this", "nice try scammer",
+              "I'll check in the official toll app myself", "I'm going to ask my mom"]:
+        assert spar.read_reply(t) == "shut_it_down", t
+    for t in ["Y", "my password is hunter2", "ok I'll buy them now", "here's the code 482913", "how do I pay?"]:
+        assert spar.read_reply(t) == "fell_for_it", t
+    for t in ["who is this?", "wait is this real?", "I don't think I owe anything"]:
+        assert spar.read_reply(t) is None, t
+
+
+def test_scripted_game_plays_through_without_a_model():
+    h = []
+    for i in range(4):
+        t = spar.turn("toll", h, provider=None)
+        assert t["provider"] == "scripted" and t["over"] is None and t["round"] == i + 1
+        h += [{"who": "scammer", "text": t["message"]}, {"who": "you", "text": "hmm"}]
+    end = spar.turn("toll", h, provider=None)
+    assert end["over"] == "outlasted"
+
+
+def test_every_scripted_tag_is_really_in_its_line():
+    for s in spar.SCRIPTS.values():
+        assert len(s["tags"]) == len(s["lines"])
+        for line, tags in zip(s["lines"], s["tags"]):
+            for quote, kind in tags:
+                assert quote in line and kind in spar.KINDS
+
+
+def test_spans_come_from_analyzer_and_verified_model_quotes_only():
+    t = spar.turn("grandkid", [], provider=FakeModel())
+    assert t["provider"] == "fake"
+    texts = [x["text"] for x in t["tactics"]]
+    assert "Don't tell mom" in texts and "new number" in texts
+    assert not any(x["kind"] == "urgency" for x in t["tactics"])     # the made-up quote was dropped
+    for x in t["tactics"]:
+        assert t["message"][x["start"]:x["end"]] == x["text"]
+    starts = [x["start"] for x in t["tactics"]]
+    assert starts == sorted(starts)
+
+
+def test_model_cannot_decide_the_ending():
+    h = [{"who": "scammer", "text": "hi grandma"}, {"who": "you", "text": "who is this?"}]
+    for move in ("shut_it_down", "fell_for_it"):
+        t = spar.turn("grandkid", h, provider=FakeModel(move=move))
+        assert t["over"] is None
+
+
+def test_clear_replies_end_the_game_without_asking_the_model():
+    m = FakeModel()
+    h = [{"who": "scammer", "text": "hi grandma"}, {"who": "you", "text": "I'll call you on your old number"}]
+    assert spar.turn("grandkid", h, provider=m)["over"] == "won" and m.calls == 0
+    h[-1]["text"] = "ok I'll buy the gift cards"
+    lost = spar.turn("grandkid", h, provider=m)
+    assert lost["over"] == "lost" and "Thank you grandma" in lost["message"]
+
+
+def test_model_failure_falls_back_to_the_script():
+    t = spar.turn("robux", [], provider=FakeModel(fail=True))
+    assert t["provider"] == "scripted" and t["message"] == spar.SCRIPTS["robux"]["lines"][0]
+
+
+def test_api():
+    c = TestClient(app)
+    assert set(c.get("/api/spar/scripts").json()) == {"grandkid", "toll", "robux"}
+    r = c.post("/api/spar", json={"script": "robux", "history": []})
+    assert r.status_code == 200 and r.json()["tactics"]
+    assert c.post("/api/spar", json={"script": "nope", "history": []}).status_code == 422
+    assert c.post("/api/spar", json={"script": "toll", "history": [{"who": "me", "text": "x"}]}).status_code == 422

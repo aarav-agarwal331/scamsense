@@ -25,18 +25,21 @@ class ClaudeProvider:
         self.client = anthropic.Anthropic()
         self.model = os.getenv("SCAMSENSE_MODEL", "claude-opus-5-5")
 
-    def judge(self, text: str, analysis: dict) -> Verdict:
+    def structured(self, system: str, user: str, schema, temperature: float = 0.1, **_):
         resp = self.client.beta.messages.parse(
             model=self.model, max_tokens=16000,
             betas=["server-side-fallback-2026-07-01"], fallbacks="default",
             output_config={"effort": "low"},
-            system=SYSTEM,
-            messages=[{"role": "user", "content": _user(text, analysis)}],
-            output_format=Verdict,
+            system=system,
+            messages=[{"role": "user", "content": user}],
+            output_format=schema,
         )
         if resp.stop_reason == "refusal" or resp.parsed_output is None:
-            raise RuntimeError("The model declined to analyse this message.")
+            raise RuntimeError("The model declined this request.")
         return resp.parsed_output
+
+    def judge(self, text: str, analysis: dict) -> Verdict:
+        return self.structured(SYSTEM, _user(text, analysis), Verdict)
 
 
 class OllamaProvider:
@@ -45,15 +48,18 @@ class OllamaProvider:
     def __init__(self, host: str, model: str):
         self.host, self.model = host.rstrip("/"), model
 
-    def judge(self, text: str, analysis: dict) -> Verdict:
-        body = {"model": self.model, "stream": False, "format": Verdict.model_json_schema(),
-                "options": {"temperature": 0.1},
-                "messages": [{"role": "system", "content": SYSTEM},
-                             {"role": "user", "content": _user(text, analysis) + "\nReply only with JSON."}]}
+    def structured(self, system: str, user: str, schema, timeout: int = 120, temperature: float = 0.1):
+        body = {"model": self.model, "stream": False, "think": False, "format": schema.model_json_schema(),
+                "options": {"temperature": temperature},
+                "messages": [{"role": "system", "content": system},
+                             {"role": "user", "content": user + "\nReply only with JSON."}]}
         req = urllib.request.Request(f"{self.host}/api/chat", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=180) as r:
-            return Verdict.model_validate_json(json.load(r)["message"]["content"])
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return schema.model_validate_json(json.load(r)["message"]["content"])
+
+    def judge(self, text: str, analysis: dict) -> Verdict:
+        return self.structured(SYSTEM, _user(text, analysis), Verdict)
 
 
 class RulesProvider:

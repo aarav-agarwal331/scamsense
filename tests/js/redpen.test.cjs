@@ -61,3 +61,21 @@ test("pen paths are deterministic and stay near the box", () => {
   assert.ok(Math.min(...xs) > 60 && Math.max(...xs) < 340 && Math.min(...ys) > 30 && Math.max(...ys) < 100);
   assert.match(R.underlinePath(box, 1), /^M98\.0 /);
 });
+
+test("words splits on whitespace with code point offsets", () => {
+  const w = R.words("hi 🎁  free robux\nnow");
+  assert.deepStrictEqual(w.map(x => x.text), ["hi", "🎁", "free", "robux", "now"]);
+  assert.deepStrictEqual([w[2].start, w[2].end], [6, 10]);   // the gift is one code point
+});
+
+test("scoreSpots: spots, misses, wrong guesses and the floor at zero", () => {
+  const msg = "Please don't tell mom, I need gift cards today";
+  const w = R.words(msg), pick = (...t) => w.filter(x => t.includes(x.text));
+  const tactics = [{ start: 7, end: 21, kind: "secrecy" }, { start: 30, end: 40, kind: "payment" }, { start: 41, end: 46, kind: "urgency" }];
+  const s = R.scoreSpots(pick("tell", "cards", "Please"), tactics);
+  assert.deepStrictEqual(s.hits.map(t => t.kind), ["secrecy", "payment"]);
+  assert.deepStrictEqual(s.missed.map(t => t.kind), ["urgency"]);
+  assert.deepStrictEqual(s.wrong.map(x => x.text), ["Please"]);
+  assert.strictEqual(s.points, 18);
+  assert.strictEqual(R.scoreSpots(pick("Please", "I", "need"), tactics).points, 0);
+});

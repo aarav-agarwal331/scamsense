@@ -130,3 +130,43 @@ h1{font:400 clamp(38px,5.5vw,56px)/1 "Archivo Black",Inter,sans-serif;letter-spa
 .xbtn{margin-left:6px;font-size:14px}
 @media(max-width:860px){.xray{grid-template-columns:1fr}}
 .landing h3{margin-top:0}
+/* sparring */
+.chat{display:flex;flex-direction:column;gap:8px;min-height:420px}
+.chat .bubble{max-width:86%}
+.bubble.you{align-self:flex-end;background:var(--ink);color:#fff;border-radius:20px 20px 6px 20px}
+.bubble.typing{color:var(--soft);letter-spacing:.2em;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.4}}
+.bubble .w{font:inherit;color:inherit;background:none;border:0;padding:0 1px;margin:0;cursor:pointer;border-radius:6px}
+.bubble .w:hover{background:#d9d9de}
+.bubble .w[aria-pressed=true]{outline:2px solid #5f5f66;outline-offset:1px;border-radius:40%;background:none}
+.bubble .w:focus-visible{outline:2px solid var(--red)}
+.bubble mark.miss{border-style:dashed}
+.bubble s.wrongguess{text-decoration:line-through 2px #5f5f66}
+.bubble .pts{display:block;text-align:right;font:700 20px Kalam,cursive;color:var(--red);margin-top:2px}
+.spar-compose{flex-direction:column;align-items:stretch}
+.quick{display:flex;flex-wrap:wrap;gap:6px}
+.chip.small{min-height:36px;padding:0 12px;font-size:14px;background:#fff;box-shadow:0 0 0 1px #cfcfd4 inset}
+.srow{display:flex;gap:8px}
+.srow input{flex:1;min-height:44px;font:16px Inter,sans-serif;padding:0 14px;border:1px solid #cfcfd4;border-radius:22px;color:var(--ink);background:#fff}
+.srow input:focus{outline:2px solid var(--ink)}
+#ssend,.markit{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--ink);color:#fff;font:600 16px Inter,sans-serif;cursor:pointer}
+.markit{background:var(--red);font-size:17px}
+#ssend:hover:not(:disabled){background:var(--red)}
+.scripts{display:grid;gap:10px;margin-top:22px;background:#fff}
+.scriptcard{display:grid;gap:2px;text-align:left;padding:14px 16px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:16px Inter,sans-serif;cursor:pointer}
+.scriptcard b{font:400 19px "Archivo Black",sans-serif}
+.scriptcard span{color:var(--soft)}
+.scriptcard:hover{box-shadow:6px 6px 0 var(--red);border-color:var(--red)}
+.scriptcard:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.scoreline{display:flex;align-items:baseline;gap:10px;background:#fff}
+.grade{font:700 64px/1 Kalam,cursive;color:var(--red)}
+.of{font-weight:600}
+.round{margin-left:auto;color:var(--soft)}
+.tip{font-size:18px;font-weight:600;margin:10px 0 0;background:#fff}
+.flags li.got em{color:var(--green);font-style:normal;font-weight:600}
+.flags li.missed em{color:var(--red);font-style:normal;font-weight:600}
+.report{margin-top:22px;padding:18px;border:2px solid var(--ink);border-radius:12px;background:#fff;position:relative}
+.report h3{margin-top:0}
+.stampy{display:inline-block;margin:0 0 10px;font:400 26px/1 "Archivo Black",sans-serif;padding:8px 12px;border:4px double currentColor;border-radius:8px;transform:rotate(-5deg);animation:thud .35s ease-out both}
+.stampy.won{color:var(--green)}.stampy.outlasted{color:var(--amber)}.stampy.lost{color:var(--red)}
+.chip.small:hover{background:var(--ink);color:#fff}

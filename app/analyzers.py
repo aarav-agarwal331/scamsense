@@ -50,7 +50,7 @@ PATTERNS = [
      "Moves you to another app where scam reports can't follow"),
     ("investment", 3, r"\b(wrong number|made \d+% |i could teach you|doubling|double your|send [\d.]+ ?\w+,? get [\d.]+ ?\w* back|guaranteed (return|profit))",
      "Investment pitch from a stranger: the 'wrong number' crypto script"),
-    ("upgrade", 3, r"\b(account needs to be upgraded|upgrade(d)? to (a )?business( account)?|pay you back)\b",
+    ("upgrade", 3, r"\b(account needs to be upgraded|upgrade(d)? to (a )?business( account)?)\b",
      "Fake buyer: real payment apps never charge you to receive money"),
 ]
 

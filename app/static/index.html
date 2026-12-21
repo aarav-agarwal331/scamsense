@@ -19,6 +19,7 @@
 <nav class="tabs band" aria-label="Tools" role="tablist">
   <button role="tab" id="tab-check" aria-controls="mode-check" aria-selected="true" data-mode="check"><b>1</b> Check a message</button>
   <button role="tab" id="tab-xray" aria-controls="mode-xray" aria-selected="false" data-mode="xray" tabindex="-1"><b>2</b> X-ray a link</button>
+  <button role="tab" id="tab-spar" aria-controls="mode-spar" aria-selected="false" data-mode="spar" tabindex="-1"><b>3</b> Spar with a scammer</button>
 </nav>
 
 <main class="band desk" id="mode-check" role="tabpanel" aria-labelledby="tab-check">
@@ -99,6 +100,46 @@
   </section>
 </main>
 
+<main class="band desk" id="mode-spar" role="tabpanel" aria-labelledby="tab-spar" hidden>
+  <div class="left">
+  <section class="phone" aria-label="Sparring chat">
+    <div class="screen">
+      <div class="bar"><span id="ssender">Pick a script</span></div>
+      <div class="thread chat" id="sthread"></div>
+      <div class="compose spar-compose" id="scompose">
+        <div class="quick" id="squick"></div>
+        <form id="sform" class="srow">
+          <label for="sreply" class="sr">Your reply</label>
+          <input id="sreply" type="text" maxlength="300" autocomplete="off" placeholder="Reply like you really would">
+          <button id="ssend" aria-label="Send reply">Send</button>
+        </form>
+        <button class="markit" id="smark" type="button" hidden>Mark it</button>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <section class="notes spar-notes" aria-live="polite">
+    <div class="pick" id="spick">
+      <h2>Practise on a scammer before a real one finds you.</h2>
+      <p class="type">The AI plays a scammer running a real script. Each time a message arrives, tap the words that are trying to trick you, then press <b>Mark it</b> to see the red pen. +10 for every tactic you spot, −2 for a wrong guess, and a bonus for getting out safely.</p>
+      <div class="scripts" id="sscripts"></div>
+    </div>
+    <div class="board" id="sboard" hidden>
+      <div class="scoreline"><span class="grade" id="sscore">0</span><span class="of">points</span><span class="round" id="sround"></span></div>
+      <p class="tip" id="stip"></p>
+      <ol class="flags" id="snotes"></ol>
+      <div class="report" id="sreport" hidden>
+        <p class="stampy" id="sstamp"></p>
+        <h3 id="sendh"></h3>
+        <p id="sendp"></p>
+        <button class="ghost" type="button" id="sagain">Spar with another script</button>
+      </div>
+      <p class="model" id="sprov"></p>
+    </div>
+  </section>
+</main>
+
 <section class="band try" id="try">
   <h3>Try one we've seen going around</h3>
   <div class="chips">
@@ -115,5 +156,6 @@
 <script src="redpen.js"></script>
 <script src="app.js"></script>
 <script src="xray.js"></script>
+<script src="spar.js"></script>
 </body>
 </html>

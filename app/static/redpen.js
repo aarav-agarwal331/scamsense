@@ -86,7 +86,31 @@
     return d;
   }
 
-  const api = { segments, ocrText, boxesFor, loopPath, underlinePath, cp };
+  // Sparring: split a message into tappable words (code point offsets).
+  function words(str) {
+    const chars = cp(str), out = [];
+    let i = 0;
+    while (i < chars.length) {
+      if (/\s/.test(chars[i])) { i++; continue; }
+      const start = i;
+      while (i < chars.length && !/\s/.test(chars[i])) i++;
+      out.push({ start, end: i, text: chars.slice(start, i).join("") });
+    }
+    return out;
+  }
+
+  // Sparring score for one message: a tactic counts as spotted if any tapped word touches it.
+  // Tapped words that touch no tactic are wrong guesses. Points: +10 a spot, -2 a wrong guess,
+  // never below zero for the round.
+  function scoreSpots(tapped, tactics) {
+    const touches = (w, t) => w.start < t.end && w.end > t.start;
+    const hits = tactics.filter(t => tapped.some(w => touches(w, t)));
+    const missed = tactics.filter(t => !hits.includes(t));
+    const wrong = tapped.filter(w => !tactics.some(t => touches(w, t)));
+    return { hits, missed, wrong, points: Math.max(0, hits.length * 10 - wrong.length * 2) };
+  }
+
+  const api = { segments, ocrText, boxesFor, loopPath, underlinePath, words, scoreSpots, cp };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RedPen = api;
 })(this);
