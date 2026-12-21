@@ -294,7 +294,7 @@ def xray(url: str, transport=None, resolver=socket.getaddrinfo, age_fetch=None) 
             hop.end = "unseen"
             hop.note = f"the site refused to show us the page ({status}); some scam kits hide from bots, so this proves nothing"
             break
-        if ctype and "html" not in ctype and not ctype.startswith("text/"):
+        if ctype and not any(x in ctype for x in ("html", "text/", "json", "xml")):
             hop.end, hop.note = "download", f"it downloads a file ({ctype}) instead of opening a page"
             break
         page = PageReader()
@@ -328,7 +328,8 @@ def summarize(url: str, hops: list, page: PageReader | None, age_fetch=None) -> 
     final = {"reached": last.end == "final", "host": last.host, "status": last.status}
     signs = []
     if page and last.end == "final":
-        final.update(title=page.title.strip()[:140], password=page.password, card=page.card,
+        t = " ".join(page.title.split())
+        final.update(title=t if len(t) <= 120 else t[:120].rsplit(" ", 1)[0] + "…", password=page.password, card=page.card,
                      login=page.login or page.password, forms=page.forms)
         brand = impersonates(last.host, page)
         final["impersonates"] = brand

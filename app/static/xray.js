@@ -83,7 +83,7 @@ async function draw(x) {
       [f.impersonates, f.impersonates ? `Pretends to be ${f.impersonates}` : "Doesn't claim to be a brand it isn't"],
       [f.password, f.password ? "Has a password box" : "No password box"],
       [f.card, f.card ? "Asks for card numbers" : "No card form"],
-      [f.age_days != null && f.age_days < 90, f.age_days == null ? "Website age unknown" : `Website registered ${f.age_days} days ago`],
+      [f.age_days != null && f.age_days < 90, f.age_days == null ? "Website age unknown" : f.age_days >= 730 ? `Website registered ${Math.floor(f.age_days / 365)} years ago` : `Website registered ${f.age_days} days ago`],
     ];
     $("lchecks").replaceChildren(...rows.map(([bad, t]) => el("li", bad ? "bad" : "ok", t)));
   }
