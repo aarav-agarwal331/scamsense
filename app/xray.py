@@ -255,7 +255,8 @@ def _fetch(url: str, ip: str, host: str, transport=None, deadline=0.0) -> tuple:
             body = b""
             if "html" in r.headers.get("content-type", "") or not r.headers.get("content-type"):
                 body = _read_capped(r, deadline)
-            return r.status_code, r.headers.get("location"), body.decode(r.encoding or "utf-8", "replace")
+            return r.status_code, r.headers.get("location"), body.decode(r.encoding or "utf-8", "replace"), \
+                r.headers.get("content-type", "").split(";")[0].strip().lower()
         finally:
             r.close()
 
@@ -278,7 +279,7 @@ def xray(url: str, transport=None, resolver=socket.getaddrinfo, age_fetch=None) 
             if time.monotonic() > deadline:
                 raise Blocked("took too long to answer, so we stopped")
             hop.ip = resolve_public(p.hostname, port, resolver)
-            status, location, body = _fetch(current, hop.ip, p.hostname, transport, deadline)
+            status, location, body, ctype = _fetch(current, hop.ip, p.hostname, transport, deadline)
             hop.status = status
         except Blocked as e:
             hop.end, hop.note = "blocked", str(e)
@@ -289,6 +290,13 @@ def xray(url: str, transport=None, resolver=socket.getaddrinfo, age_fetch=None) 
         if 300 <= status < 400 and location:
             current, how = urljoin(current, location), "redirect"
             continue
+        if status >= 400:
+            hop.end = "unseen"
+            hop.note = f"the site refused to show us the page ({status}); some scam kits hide from bots, so this proves nothing"
+            break
+        if ctype and "html" not in ctype and not ctype.startswith("text/"):
+            hop.end, hop.note = "download", f"it downloads a file ({ctype}) instead of opening a page"
+            break
         page = PageReader()
         try:
             page.feed(body)
@@ -346,13 +354,19 @@ def summarize(url: str, hops: list, page: PageReader | None, age_fetch=None) -> 
         if age is not None and age < 90:
             signs.append(f"The final website was registered only {age} days ago")
     for w in (last.warnings or []):
+        if "isn't secure" in w and len(last.warnings) == 1:
+            continue                     # plain http alone isn't a scam sign worth a warning stamp
         signs.append("The final address " + w)
+    if last.end == "download":
+        signs.append("The link starts a file download (" + last.note.split("(")[1].split(")")[0] + "), not a web page")
     if last.end == "blocked":
         signs.append("We stopped: the link " + last.note)
     young = any("registered only" in s for s in signs)
     asks = final.get("card") or final.get("password")
     danger = bool(final.get("impersonates")) or (asks and len(signs) >= 2) or (young and len(signs) >= 2)
-    verdict = "dangerous" if danger else "suspicious" if signs else "no-signs"
+    if last.end == "download" and any(x in last.note for x in ("android.package", "msdownload", "x-msi", "octet-stream", "x-apple-diskimage")):
+        danger = True                   # an app or program from a link in a text is how phones get malware
+    verdict = "dangerous" if danger else "suspicious" if signs else "unseen" if last.end in ("unseen", "error") else "no-signs"
     return {"url": url, "hops": [asdict(h) for h in hops], "final": final, "signs": signs, "verdict": verdict}
 
 

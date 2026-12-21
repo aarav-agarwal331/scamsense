@@ -4,6 +4,7 @@ const HOW = { redirect: "sends you on", "meta-refresh": "refreshes to", "js-redi
 const VERDICT = {
   dangerous: ["Don't open this link.", "It ends on a page built to take your details."],
   suspicious: ["Be careful with this link.", "We found warning signs on the way."],
+  unseen: ["We couldn't see where it ends up.", "The site refused to show the page to us, or didn't answer. That doesn't make it safe. Open the company's app or website yourself instead."],
   "no-signs": ["We didn't find warning signs.", "That doesn't prove it's safe. If the message pushed you to act fast, go to the company's site yourself."],
 };
 
@@ -40,7 +41,7 @@ async function run(req) {
 }
 
 function hopCard(h, i, last) {
-  const li = el("li", "hop" + (h.end === "blocked" || h.end === "error" ? " stopped" : "") + (h.end === "final" ? " final" : ""));
+  const li = el("li", "hop" + (["blocked", "error", "unseen", "download"].includes(h.end) ? " stopped" : "") + (h.end === "final" ? " final" : ""));
   if (i > 0) {
     const arrow = el("div", "arrow");
     const svg = SVG("svg", { viewBox: "0 0 40 46", "aria-hidden": "true" });
@@ -52,7 +53,7 @@ function hopCard(h, i, last) {
   let u; try { u = new URL(h.url); } catch { u = { host: "", pathname: h.url, search: "" }; }
   const top = el("div", "hoptop");
   top.append(el("span", "step", String(i + 1)), el("b", "dom", h.host || u.host || h.url));
-  const code = h.end === "blocked" ? "STOPPED" : h.end === "error" ? "NO ANSWER" : h.status ? String(h.status) : "";
+  const code = { blocked: "STOPPED", error: "NO ANSWER", unseen: `REFUSED ${h.status}`, download: "DOWNLOAD" }[h.end] || (h.status ? String(h.status) : "");
   if (code) top.append(el("span", "code " + (h.status >= 300 && h.status < 400 ? "moved" : h.end ? "end" : ""), code));
   card.append(top, el("div", "path", (u.pathname + u.search).slice(0, 80)));
   if (h.ip) card.append(el("div", "ip", "server " + h.ip));

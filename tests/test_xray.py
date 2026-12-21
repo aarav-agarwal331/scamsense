@@ -130,7 +130,7 @@ def test_young_domain_is_a_sign():
 
 def test_read_cap():
     big = "<title>big</title>" + "A" * (xr.READ_CAP * 3)
-    status, _, body = xr._fetch("https://big.example/", "93.184.216.34", "big.example",
+    status, _, body, _ = xr._fetch("https://big.example/", "93.184.216.34", "big.example",
                                 net({"big.example": (200, None, big)}), deadline=xr.time.monotonic() + 5)
     assert status == 200 and len(body) <= xr.READ_CAP
 
@@ -161,7 +161,7 @@ def test_gzip_bomb_is_capped_after_decompression():
     bomb = gzip.compress(b"<title>x</title>" + b"A" * (50 * 1024 * 1024))     # 50 MB of A's, ~50 KB on the wire
     t = httpx.MockTransport(lambda req: httpx.Response(200, headers={"content-type": "text/html", "content-encoding": "gzip"},
                                                           stream=httpx.ByteStream(bomb)))
-    status, _, body = xr._fetch("https://bomb.example/", "93.184.216.34", "bomb.example", t, deadline=xr.time.monotonic() + 5)
+    status, _, body, _ = xr._fetch("https://bomb.example/", "93.184.216.34", "bomb.example", t, deadline=xr.time.monotonic() + 5)
     assert status == 200 and len(body) <= xr.READ_CAP and body.startswith("<title>x")
 
 
@@ -175,3 +175,20 @@ def test_domain_age_cache_is_bounded(monkeypatch):
         xr.domain_age_days(f"d{i}.example")
     assert len(xr._AGE_CACHE) == 3
     xr._AGE_CACHE.clear()
+
+
+def test_blocked_page_is_unseen_not_clean():
+    r = run("https://shop.example/", {"shop.example": (403, None, "nope")}, {"shop.example": "93.184.216.34"})
+    assert r["hops"][-1]["end"] == "unseen" and r["verdict"] == "unseen"
+
+
+def test_app_download_is_dangerous():
+    t = httpx.MockTransport(lambda req: httpx.Response(200, headers={"content-type": "application/vnd.android.package-archive"}, content=b"PK"))
+    r = xr.xray("https://update.example/app", transport=t, resolver=dns({"update.example": "93.184.216.34"}), age_fetch=NO_AGE)
+    assert r["hops"][-1]["end"] == "download" and r["verdict"] == "dangerous"
+    assert any("file download" in s for s in r["signs"])
+
+
+def test_plain_http_alone_is_not_a_warning():
+    r = run("http://plain.example/", {"plain.example": (200, None, "<title>hi</title>")}, {"plain.example": "93.184.216.34"})
+    assert r["verdict"] == "no-signs"
