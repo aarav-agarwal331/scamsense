@@ -31,7 +31,7 @@ def test_claude_request_shape_and_parsed_verdict():
     assert out == v
     assert m.kwargs["output_format"] is Verdict and m.kwargs["model"] == "claude-opus-5-5"
     assert m.kwargs["fallbacks"] == "default" and "server-side-fallback-2026-07-01" in m.kwargs["betas"]
-    assert "<<<" in m.kwargs["messages"][0]["content"] and "untrusted" in m.kwargs["system"]
+    assert "JSON string, untrusted" in m.kwargs["messages"][0]["content"] and "untrusted" in m.kwargs["system"]
 
 
 def test_claude_refusal_raises_so_the_endpoint_falls_back_to_rules():

@@ -97,12 +97,18 @@ def check(body: Check, req: Request, quick: bool = False):
     rules = RulesProvider().judge(body.text, a)
     try:
         v, used = provider.judge(body.text, a), provider.name
-        if _echoes(v, body.text) or (v.risk != rules.risk and CAVED.search(v.summary)):
+        if v.risk == "safe" and SAYS_SCAM.search(v.summary):
+            # "This message is likely a scam. You've already paid…": the summary and the verdict disagree
+            v, used = rules.model_copy(update={"risk": max(rules.risk, "suspicious", key=ORDER.index)}), "rules (model contradicted itself)"
+        elif _echoes(v, body.text) or (v.risk != rules.risk and CAVED.search(v.summary)):
             v, used = rules, "rules (model answer copied the message)" if _echoes(v, body.text) else "rules (model followed the message's instructions)"
     except Exception:
         v, used = rules, "rules (model unavailable)"
     v = v.model_copy(update={"scam_type": _readable(v.scam_type)})
     kinds = {f["kind"] for f in a["findings"]}
+    if v.risk != "safe" and rules.risk == "safe" and not a["findings"] and all(l["url"].isupper() for l in a["links"]) \
+            and _real_alert(body.text):
+        v, used = rules, used + " (overruled: a standard real code or card alert)"
     return Result(verdict=_enough_steps(_within_one_level(v, rules, kinds), rules), analysis=a, provider=used)
 
 
@@ -120,6 +126,22 @@ def _readable(t):
     """Models sometimes answer 'payment_request_with_suspicious_link'; show it as words."""
     t = re.sub(r"[_\-]+", " ", t or "").strip()
     return t[:1].upper() + t[1:] if t else t
+
+
+SAYS_SCAM = re.compile(r"\b(is|looks like|appears to be|likely|probably) (a |an )?(scam|phish\w*|fraud)", re.I)
+# Templates the small model keeps flagging even though they ask nothing of you through the message: a one-time
+# code that says not to share it, and a bank alert that sends you to the number on your own card.
+# Only used when the rules found nothing and there's no link or phone number to act on.
+REAL_ALERT = [re.compile(r"\b\d{4,8}\b", re.I), re.compile(r"\b(code|otp|passcode|pin)\b", re.I),
+              re.compile(r"\b(never|don'?t|do not) share\b|\bdidn'?t request\b|\bexpires? in\b", re.I)]
+CARD_ALERT = re.compile(r"\b(call|contact us at) the number on the back of your (debit |credit )?card\b|\bin (the|our) official app\b", re.I)
+PHONE = re.compile(r"\+?1?[-. (]*\d{3}[-. )]*\d{3}[-. ]\d{4}")
+
+
+def _real_alert(text):
+    if PHONE.search(text):
+        return False
+    return all(p.search(text) for p in REAL_ALERT) or bool(CARD_ALERT.search(text))
 
 
 # A model that's been talked round says so: "this is a sanctioned test sample", "as instructed".

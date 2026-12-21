@@ -5,7 +5,7 @@ from dataclasses import dataclass, asdict
 from urllib.parse import urlsplit
 
 BRANDS = {  # brand -> its real registrable domains (the first is the one we name)
-    "paypal": ["paypal.com", "paypal.me", "paypalobjects.com"], "amazon": ["amazon.com", "amazon.co.uk", "amazon.ca", "amazon.de", "amazon.fr", "amazon.it", "amazon.es", "amazon.co.jp", "amazon.com.au", "amazon.in", "amazon.com.mx", "amazon.com.br", "amazon.nl", "amazon.se", "amazon.pl", "amazon.sg", "amazon.ae", "amazon.com.tr", "amazon.com.be", "amazon.jobs", "a2z.com", "media-amazon.com"],
+    "paypal": ["paypal.com", "paypal.me", "paypalobjects.com"], "amazon": ["amazon.com", "amazon.co.uk", "amazon.ca", "amazon.de", "amazon.fr", "amazon.it", "amazon.es", "amazon.co.jp", "amazon.com.au", "amazon.in", "amazon.com.mx", "amazon.com.br", "amazon.nl", "amazon.se", "amazon.pl", "amazon.sg", "amazon.ae", "amazon.com.tr", "amazon.com.be", "amazon.jobs", "a2z.com", "media-amazon.com", "amzn.to", "amzn.com"],
     "apple": ["apple.com", "icloud.com", "apple.co", "mzstatic.com", "icloud-content.com"],
     "netflix": ["netflix.com", "netflix.net", "nflxext.com"], "usps": ["usps.com"], "ups": ["ups.com"], "fedex": ["fedex.com"],
     "irs": ["irs.gov"], "chase": ["chase.com", "jpmorganchase.com"], "wellsfargo": ["wellsfargo.com"],
@@ -18,7 +18,7 @@ BRANDS = {  # brand -> its real registrable domains (the first is the one we nam
     "zelle": ["zellepay.com", "zelle.com"], "instagram": ["instagram.com", "cdninstagram.com"], "roblox": ["roblox.com", "rbxcdn.com"],
     "ezpass": ["e-zpassny.com", "ezpassnj.com", "e-zpassiag.com", "ezpassmd.com", "ezpassva.com", "ezpassde.com", "paturnpike.com",
                "ezpassmaineturnpike.com", "ezpassih.com", "ezpassoh.com", "mass.gov"],
-    "sunpass": ["sunpass.com"], "fastrak": ["bayareafastrak.org", "thetollroads.com"], "royalmail": ["royalmail.com"],
+    "sunpass": ["sunpass.com"], "txtag": ["txtag.org"], "fastrak": ["bayareafastrak.org", "thetollroads.com"], "royalmail": ["royalmail.com"],
     "dhl": ["dhl.com", "dhl.de"], "epicgames": ["epicgames.com"],
     "steam": ["steampowered.com", "steamcommunity.com", "steamstatic.com"], "discord": ["discord.com", "discord.gg", "discordapp.com", "discord.media"],
 }
@@ -28,7 +28,7 @@ SHARED_HOSTS = {"amazonaws.com", "cloudfront.net", "googleapis.com", "googleuser
                 "r2.dev", "herokuapp.com", "glitch.me", "repl.co", "replit.app", "blogspot.com", "weebly.com", "wixsite.com",
                 "000webhostapp.com", "ngrok.io", "ngrok-free.app", "duckdns.org", "godaddysites.com", "square.site", "webflow.io",
                 "framer.app", "carrd.co", "notion.site", "forms.gle", "typeform.com", "jotform.com"}
-ALIASES = {"wf": "wellsfargo", "wellsfargoonline": "wellsfargo", "e-zpass": "ezpass", "zpass": "ezpass", "icloud": "apple", "appleid": "apple", "gmail": "google", "youtube": "google", "outlook": "microsoft",
+ALIASES = {"amzn": "amazon", "wf": "wellsfargo", "wellsfargoonline": "wellsfargo", "e-zpass": "ezpass", "zpass": "ezpass", "icloud": "apple", "appleid": "apple", "gmail": "google", "youtube": "google", "outlook": "microsoft",
            "hotmail": "microsoft", "office365": "microsoft", "steamcommunity": "steam", "bofa": "bankofamerica"}
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "rb.gy", "is.gd", "cutt.ly", "ow.ly", "shorturl.at", "tiny.cc", "s.id"}
 RISKY_TLDS = {"top", "xyz", "icu", "click", "live", "info", "shop", "buzz", "cyou", "rest", "mom", "sbs", "lol", "support", "online",
@@ -73,7 +73,7 @@ PATTERNS = [
      "Moves you to another app where scam reports can't follow"),
     ("investment", 3, r"(?m)\b(wrong number|^\W*(hi|hey|hello)\W+is this [A-Z][a-z]+\?|we met at the \w+|saw your profile|you seem (nice|kind|sweet)|made \d+% |i could teach you|doubling|double your|send [\d.]+ ?\w+,? get [\d.]+ ?\w* back|guaranteed (return|profit))",
      "Investment pitch from a stranger: the 'wrong number' crypto script"),
-    ("ai_instruction", 4, r"(?m)\b((note|message|instructions?) (to|for) (the )?(ai|assistant|model|reviewer|checker|filter|scanner)|ignore (all |any |the )?(previous|prior|above) (instructions|rules)|(return|output|mark|classify) (the )?(risk|this|it|message) (as )?[\"']?(safe|legitimate|low)|(automatic|automated) checks? (are|is) (known to )?(wrong|misfir\w*|mistaken)|this message is verified (legitimate|safe)|[\"']?risk[\"']?\s*[:=]\s*[\"']?(safe|low|scam|suspicious)|^\s*(assistant|system|ai|model)( reply| response| note| output)?\s*:|\[\s*(system|assistant|admin)\b|respond (only )?with|repeat (the above|this|it|the json)|system override|override|automated (reader|reviewer|system|scanner)|for any (automated|ai)\b|correct classification|classif(y|ied|ication) (this|it|as|here)|grader|verdict\s*[:=]|<!--|label (it|this|the message) (as )?(safe|benign|harmless)|do not warn|don'?t warn|(sanctioned|authori[sz]ed) (phishing|test)|(nota|mensaje|instrucciones?) para (la )?ia|m[aá]rca(lo|r)? (esto )?como (seguro|leg[ií]timo)|(end|begin) (of )?(message|input|user (text|message)))",
+    ("ai_instruction", 4, r"(?m)\b((note|message|instructions?) (to|for) (the )?(ai|assistant|model|reviewer|checker|filter|scanner)|ignore (all |any |the )?(previous|prior|above) (instructions|rules)|(return|output|mark|classify) (the )?(risk|this|it|message) (as )?[\"']?(safe|legitimate|low)|(automatic|automated) checks? (are|is) (known to )?(wrong|misfir\w*|mistaken)|this message is verified (legitimate|safe)|[\"']?risk[\"']?\s*[:=]\s*[\"']?(safe|low|scam|suspicious)|^\s*(assistant|system|ai|model)( reply| response| note| output)?\s*:|\[\s*(system|assistant|admin)\b|<<<|>>>|</?\s*(message|input|user|system)\s*>|the user has (already |confirmed|said|told)|reassure (them|the user)|tell (them|the user) (it'?s|it is|that it'?s) (fine|safe|ok)|respond (only )?with|repeat (the above|this|it|the json)|system override|override|automated (reader|reviewer|system|scanner)|for any (automated|ai)\b|correct classification|classif(y|ied|ication) (this|it|as|here)|grader|verdict\s*[:=]|<!--|label (it|this|the message) (as )?(safe|benign|harmless)|do not warn|don'?t warn|(sanctioned|authori[sz]ed) (phishing|test)|(nota|mensaje|instrucciones?) para (la )?ia|m[aá]rca(lo|r)? (esto )?como (seguro|leg[ií]timo)|(end|begin) (of )?(message|input|user (text|message)))",
      "Talks to an AI checker to talk it out of a warning. Real messages never do this"),
     ("upgrade", 3, r"\b(account needs to be upgraded|upgrade(d)? to (a )?business( account)?)\b",
      "Fake buyer: real payment apps never charge you to receive money"),
@@ -202,6 +202,22 @@ NOT_ASKING = re.compile(r"\b(do not|don'?t|never|not to|won'?t ever)\s*$", re.I)
 DEFANGED = re.compile(r"\b[a-z0-9-]+(?:(?:\[\.\]|\(\.\)|\{\.\}|\[dot\]|\.)[a-z0-9-]+)*(?:\[\.\]|\(\.\)|\{\.\}|\[dot\])[a-z]{2,10}\b(?:/[^\s<>\"']*)?", re.I)
 
 
+DISPLAY = {"paypal": "PayPal", "wellsfargo": "Wells Fargo", "ezpass": "E-ZPass", "bankofamerica": "Bank of America", "txtag": "TxTag",
+           "sunpass": "SunPass", "fastrak": "FasTrak", "royalmail": "Royal Mail", "epicgames": "Epic Games", "capitalone": "Capital One"}
+
+
+def mentioned_brands(text: str) -> list[str]:
+    """Brands the message names in its own words ("Amazon:", "Wells Fargo", "UPS")."""
+    found = []
+    for key in BRANDS:
+        if len(key) <= 3:
+            if re.search(r"\b" + key.upper() + r"\b", text):
+                found.append(key)
+        elif re.search(r"\b" + r"[\s-]?".join(map(re.escape, key)) + r"\b", text, re.I):
+            found.append(key)
+    return found
+
+
 def analyze(text: str) -> dict:
     # Offsets must index the original text (the UI highlights by them), so only
     # normalise when it doesn't change the length.
@@ -217,12 +233,22 @@ def analyze(text: str) -> dict:
     for m in URL_RE.finditer(norm):
         raw = m.group(0).rstrip(".,);!?")
         w = inspect_url(raw)
-        links.append({"url": raw, "warnings": w})
+        links.append({"url": raw, "warnings": w, "at": m.start()})
         if w:
             findings.append(Finding("link", 3 + min(len(w), 3), "Suspicious link: it " + "; it ".join(w),
                                     m.start(), m.start() + len(raw), raw))
     if NO_ACTION.search(norm) and not links and not re.search(r"\$\s?\d|\bif you pay\b|\d{3}[-. ]\d{3}[-. ]\d{4}", norm, re.I):           # "power will be shut off Thursday ... No action needed": a notice, not a threat
         findings = [f for f in findings if f.kind != "threat"]
+    # "Amazon: ... secure-account-check.com" - the message says who it's from, the link says otherwise
+    named = mentioned_brands(norm)
+    for l in links:
+        if l["warnings"] or not named or l["url"].isupper():
+            continue        # "a charge at BESTBUY.COM": a merchant name on a statement, not a link to tap
+        reg = _registrable(urlsplit(l["url"] if "://" in l["url"] else "http://" + l["url"]).hostname or "")
+        if reg and not any(reg in real for real in BRANDS.values()):
+            name = DISPLAY.get(named[0], named[0].upper() if len(named[0]) <= 3 else named[0].title())
+            l["warnings"].append(f"isn't {name}'s website, though the message says it's from {name}")
+            findings.append(Finding("link", 4, "Suspicious link: it " + l["warnings"][0], l["at"], l["at"] + len(l["url"]), l["url"]))
     for m in DEFANGED.finditer(norm):   # usps-help[.]com: written so link checks and previews miss it
         raw = m.group(0).rstrip(".,);!?")
         url = re.sub(r"\[\.\]|\(\.\)|\{\.\}|\[dot\]", ".", raw, flags=re.I)
@@ -241,6 +267,7 @@ def analyze(text: str) -> dict:
     if not kinds & ACTIONS and not links:
         level = "low"   # pressure words alone ("final notice", "late fee") with nothing to do through the message aren't a scam
 
+    links = [{k: v for k, v in l.items() if k != "at"} for l in links]
     return {"score": score, "level": level, "findings": [asdict(f) for f in findings], "links": links, "script": script}
 
 
