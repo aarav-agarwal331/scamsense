@@ -146,6 +146,8 @@ h1{font:400 clamp(38px,5.5vw,56px)/1 "Archivo Black",Inter,sans-serif;letter-spa
 .spar-compose{flex-direction:column;align-items:stretch}
 .quick{display:flex;flex-wrap:wrap;gap:6px}
 .chip.small{min-height:36px;padding:0 12px;font-size:14px;background:#fff;box-shadow:0 0 0 1px #cfcfd4 inset}
+.chip.small.safe{box-shadow:0 0 0 2px #2e7d4f inset;color:#1d5c38;font-weight:600}
+.chip.small.safe::before{content:"\2713\00a0"}
 .srow{display:flex;gap:8px}
 .srow input{flex:1;min-height:44px;font:16px Inter,sans-serif;padding:0 14px;border:1px solid #cfcfd4;border-radius:22px;color:var(--ink);background:#fff}
 .srow input:focus{outline:2px solid var(--ink)}

@@ -108,7 +108,7 @@ class SparIn(BaseModel):
 
 @app.get("/api/spar/scripts")
 def spar_scripts():
-    return {k: {"title": v["title"], "you_are": v["you_are"], "sender": v["sender"]} for k, v in sp.SCRIPTS.items()}
+    return {k: {"title": v["title"], "you_are": v["you_are"], "sender": v["sender"], "quick": v["quick"]} for k, v in sp.SCRIPTS.items()}
 
 
 @app.post("/api/spar")

@@ -32,6 +32,16 @@ def test_reply_rules():
               "please dont let them call the police, Ill buy the gift cards now",
               "my password is hunter2, dont block me pls"]:
         assert spar.read_reply(t) == "fell_for_it", t
+    # the second judge's give-aways, which used to end as "outlasted"
+    for t in ["ok its CoolKid2010", "user: aarav pass: hunter2", "my pw is abc123", "sure, sending the gift cards now",
+              "ok i entered my card", "I logged in", "ok I bought them", "fine. 482913"]:
+        assert spar.read_reply(t) == "fell_for_it", t
+    for t in ["I'm not sending the gift cards", "I never logged in", "I won't buy anything", "I didn't click it"]:
+        assert spar.read_reply(t) != "fell_for_it", t
+    # questions, conditions and "the number you gave me" are not refusals
+    for t in ["I'm not sure this is a scam, what do I do?", "Not sending anything until you tell me your name",
+              "I'll call the official number you gave me", "ok I'll text the official number in your message"]:
+        assert spar.read_reply(t) != "shut_it_down", t
     for t in ["who is this?", "wait is this real?", "I don't think I owe anything",
               "Can I call you on this number, sweetie?",          # calling the scammer back is not a win
               "I have been playing since 2019",                    # a year isn't a leaked code
@@ -69,16 +79,32 @@ def test_spans_come_from_analyzer_and_verified_model_quotes_only():
     assert starts == sorted(starts)
 
 
-def test_model_cannot_decide_the_ending():
+def test_model_cannot_hand_out_a_win_or_an_unfounded_loss():
     h = [{"who": "scammer", "text": "hi grandma"}, {"who": "you", "text": "who is this?"}]
     for move in ("shut_it_down", "fell_for_it"):
         t = spar.turn("grandkid", h, provider=FakeModel(move=move))
         assert t["over"] is None
 
 
+def test_model_can_catch_a_give_away_the_rules_missed():
+    h = [{"who": "scammer", "text": "send the code"}, {"who": "you", "text": "ok done, check ur phone"}]
+    assert spar.turn("robux", h, provider=FakeModel(move="fell_for_it"))["over"] == "lost"
+    assert spar.turn("robux", h, provider=FakeModel(move="stalling"))["over"] is None
+
+
+def test_typed_text_can_lose_but_only_a_safe_button_wins():
+    h = [{"who": "scammer", "text": "hi"}, {"who": "you", "text": "blocking you, scammer"}]
+    t = spar.turn("robux", h)
+    assert t["over"] is None and t["move"] == "pushed_back"
+    for text, kind in spar.SCRIPTS["robux"]["quick"]:
+        h[-1]["text"] = text
+        assert (spar.turn("robux", h)["over"] == "won") == (kind == "safe"), text
+    assert all(any(k == "safe" for _, k in s["quick"]) for s in spar.SCRIPTS.values())
+
+
 def test_clear_replies_end_the_game_without_asking_the_model():
     m = FakeModel()
-    h = [{"who": "scammer", "text": "hi grandma"}, {"who": "you", "text": "I'll call you on your old number"}]
+    h = [{"who": "scammer", "text": "hi grandma"}, {"who": "you", "text": "I'll call you on your old number first"}]
     assert spar.turn("grandkid", h, provider=m)["over"] == "won" and m.calls == 0
     h[-1]["text"] = "ok I'll buy the gift cards"
     lost = spar.turn("grandkid", h, provider=m)

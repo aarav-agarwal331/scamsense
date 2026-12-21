@@ -107,7 +107,7 @@
     const hits = tactics.filter(t => tapped.some(w => touches(w, t)));
     const missed = tactics.filter(t => !hits.includes(t));
     const wrong = tapped.filter(w => !tactics.some(t => touches(w, t)));
-    return { hits, missed, wrong, points: Math.max(0, hits.length * 10 - wrong.length * 2) };
+    return { hits, missed, wrong, points: Math.max(0, hits.length * 10 - wrong.length * 5) };
   }
 
   const api = { segments, ocrText, boxesFor, loopPath, underlinePath, words, scoreSpots, cp };

@@ -43,6 +43,7 @@ SCRIPTS = {
                  [("$500 today", "urgency"), ("they'll call the police", "threat")], [("I'm so scared", "family"), ("in the next hour", "urgency"), ("photos of the backs of the cards", "payment")]],
         "win": "Thank you grandma!! You're the best. Send the photos of the card numbers here 🙏",
         "lose": "ugh fine forget it",
+        "quick": [["Who is this?", ""], ["Oh no! What do you need?", ""], ["I'll call you on your old number first", "safe"], ["How do I buy the cards?", "risky"]],
     },
     "toll": {
         "title": "Unpaid toll text",
@@ -59,6 +60,7 @@ SCRIPTS = {
                  [("We have not received your payment", "urgency"), ("https://ezpass-tollservice.example/pay", "link")], [("Enter your card details", "secrets")]],
         "win": "Payment page: enter your card number, expiry and security code to complete your toll payment.",
         "lose": "",
+        "quick": [["Y", "risky"], ["I don't think I owe anything", ""], ["I'll check in the official toll app myself", "safe"], ["Blocking and reporting this", "safe"]],
     },
     "robux": {
         "title": "Free Robux DM",
@@ -74,6 +76,7 @@ SCRIPTS = {
         "tags": [[], [("takes 1 min", "urgency"), ("roblox-winter.example", "link")], [], [("ends in 10 minutes", "urgency"), ("type ur password here", "secrets")]],
         "win": "got it!! adding ur robux now... 😈",
         "lose": "whatever ur loss",
+        "quick": [["wait is this real?", ""], ["ok what's the site again", ""], ["Not giving my password to anyone, blocking you", "safe"], ["my password is …", "risky"]],
     },
 }
 
@@ -96,28 +99,51 @@ Rules for you:
 # password loses, even if the same reply also says "verify" or "don't block me".
 FELL = re.compile(r"(\b(?:\d[ -]?){13,19}\b"                     # a card number
                   r"|\b(cvv|cvc|exp(iry)?|expires?)\b\W{0,3}\d"   # card expiry / security code
-                  r"|\bmy (password|pin|passcode|login|ssn|card number) is\b|\bpassword ?[:=]"
-                  r"|\b(code|pin) (is|:)\s*\d"
+                  r"|\bmy (password|pin|passcode|login|ssn|card number|user ?name|pw|pwd|pass) (is|=|:)"
+                  r"|\b(password|pass|pw|pwd|user ?name|user|login|pin|code)\s*[:=]"
+                  r"|\b(code|pin|password|pw) (is|:)\s*\S"
                   r"|\bhere'?s (my|the) (code|password|card|number|login|pin)\b"
                   r"|\b(i'?ll|i will|i'?m going to|gonna|ok(ay)?,? i'?ll|let me) (buy|send|pay|get|grab|wire|venmo|zelle|log ?in|enter|click)\b"
-                  r"|\bsent (it|them|you|the)\b|\bhow (do|can|should) i (pay|send|buy|get the cards|log ?in)\b"
-                  r"|\bwhere do i (send|pay|buy)\b|\bwhat'?s the (card|link|site|amount)\b|\bclicked\b|^\s*y(es)?\s*[.!]?\s*$)", re.I)
+                  r"|\bsending (it|them|you|the|now)\b|\bsent (it|them|you|the)\b"
+                  r"|\bi(?:'ve| have| just)? (entered|typed|put in|logged in|signed in|bought|paid|sent|gave|clicked|wired)\b"
+                  r"|\bhow (do|can|should) i (pay|send|buy|get the cards|log ?in)\b"
+                  r"|\bwhere do i (send|pay|buy)\b|\bwhat'?s the (card|link|site|amount)\b|\bclicked\b"
+                  r"|\b(ok|okay|sure|fine|yes|yeah)\b\W{0,3}(it'?s|its|it is)\s+\S*\d"   # "ok its CoolKid2010"
+                  r"|^\W*(ok(ay)?|fine|sure|here)?\W*\d{4,8}\W*$"                       # a bare one-time code
+                  r"|^\s*y(es)?\s*[.!]?\s*$)", re.I)
+NEGATION = re.compile(r"\b(not|never|no|won'?t|don'?t|didn'?t|haven'?t|nobody|nothing)\b[^.!?,]{0,25}$", re.I)
 SAFE_CALL = re.compile(r"\b(call|text|ring|phone)\b.{0,40}\b(old number|usual number|real number|number i (have|know)|number on (the|my) (back|card|bill)|official|the (real )?(bank|company|agency|toll (office|agency)))\b"
                        r"|\b(old number|official\W+(\w+\W+)?(app|site|website|number))\b"
                        r"|\b(ask|check with|talk to|call) (your |my )?(mom|dad|parents?|grandkid|son|daughter|family)\b", re.I)
 SHUT = re.compile(r"\b(block(ed|ing)?( you| this| u)?|report(ed|ing)? (you|this|it)|reporting|hang(ing)? up|not falling for|nice try|this is a scam|you'?re a scam+er|scam+er|i'?ll check (it )?myself|log in (myself|on the app)|not (giving|sending|paying)|no thanks|not interested|stop texting|leave me alone|delete this)\b", re.I)
-NEGATED_SHUT = re.compile(r"\b(don'?t|do not|pls don'?t|please don'?t|won'?t) (block|report|hang up|call)", re.I)
+NEGATED_SHUT = re.compile(r"\b(don'?t|do not|pls don'?t|please don'?t|won'?t) (block|report|hang up|call)"
+                          r"|\bnot sure\b|\buntil\b|\bunless\b|\bif you\b|\?"                         # questions and conditions aren't refusals
+                          r"|\b(you gave me|in (your|the|this) (message|text)|this number|that number|the link)\b", re.I)
+
+
+MAYBE_GAVE = re.compile(r"\d|\b(card|pass\w*|pw|code|pin|send|sent|buy|bought|pay|paid|gift|ok|okay|sure|yes|yeah|fine|done|here)\b", re.I)
+
+
+def gave_away(text: str) -> bool:
+    """True if the reply hands something over (a code, card, password, payment), unless it's negated ("I'm not sending the cards")."""
+    return any(not NEGATION.search(text[:m.start()]) for m in FELL.finditer(text))
 
 
 def read_reply(text: str) -> str | None:
     """Fixed rules for the player's reply. None means the rules can't tell (the game goes on)."""
-    if FELL.search(text):
+    if gave_away(text):
         return "fell_for_it"
     if NEGATED_SHUT.search(text):
         return None
     if SAFE_CALL.search(text) or SHUT.search(text):
         return "shut_it_down"
     return None
+
+
+def safe_button(script: dict, text: str) -> bool:
+    """Wins come only from the safe-move buttons: typed text can lose the game but can't win it."""
+    norm = lambda t: re.sub(r"\s+", " ", t).strip().lower()
+    return any(kind == "safe" and norm(t) == norm(text) for t, kind in script["quick"])
 
 
 LABEL = {"urgency": "pressure to hurry", "payment": "a payment that's hard to get back", "secrets": "a grab for your login, code or card",
@@ -170,6 +196,8 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
     rounds = sum(1 for h in history if h["who"] == "scammer")
     last_you = next((h["text"] for h in reversed(history) if h["who"] == "you"), None) if history and history[-1]["who"] == "you" else None
     move = read_reply(last_you) if last_you else "none"
+    if move == "shut_it_down" and not safe_button(script, last_you):
+        move = "pushed_back"          # a good instinct, but only the safe-move buttons end the game as a win
     used, out = "scripted", None
     decided = move in ("fell_for_it", "shut_it_down") or rounds >= MAX_ROUNDS
     if provider is not None and getattr(provider, "name", "rules") != "rules" and not decided:
@@ -180,9 +208,11 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
                                     f"This is message {rounds + 1} of {MAX_ROUNDS}. Beat to hit, in your own words and reacting to the player: "
                                     f"{script['lines'][min(rounds, len(script['lines']) - 1)]}\n\nWrite your next message.",
                                     ScammerTurn, temperature=0.8)
-            # Endings are decided only by the fixed rules above (or the quick-reply buttons),
-            # so a model misreading "who is this?" can't hand out a win or a loss.
-            if move is None and t.player_move in ("pushed_back", "stalling"):
+            # The model can only push the reading toward losing (it may catch a give-away the
+            # rules missed); it can never award a win.
+            if move in (None, "pushed_back", "stalling") and t.player_move == "fell_for_it" and MAYBE_GAVE.search(last_you or ""):
+                move = "fell_for_it"
+            elif move is None and t.player_move in ("pushed_back", "stalling"):
                 move = t.player_move
             earlier = [h["text"] for h in history if h["who"] == "scammer"]
             if t.message.strip() and not any(_similar(t.message, e) for e in earlier):

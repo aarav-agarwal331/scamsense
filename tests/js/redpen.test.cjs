@@ -76,6 +76,13 @@ test("scoreSpots: spots, misses, wrong guesses and the floor at zero", () => {
   assert.deepStrictEqual(s.hits.map(t => t.kind), ["secrecy", "payment"]);
   assert.deepStrictEqual(s.missed.map(t => t.kind), ["urgency"]);
   assert.deepStrictEqual(s.wrong.map(x => x.text), ["Please"]);
-  assert.strictEqual(s.points, 18);
+  assert.strictEqual(s.points, 15);
   assert.strictEqual(R.scoreSpots(pick("Please", "I", "need"), tactics).points, 0);
+});
+
+test("scoreSpots: tapping every word scores less than tapping only the tricks", () => {
+  const msg = "Hi this is Toll Services. You have an unpaid toll of $4.15. Pay today at the link to avoid a $50 late fee and a court date";
+  const tactics = [{ start: 38, end: 49 }, { start: 60, end: 69 }, { start: 90, end: 106 }, { start: 113, end: 123 }];
+  const all = R.scoreSpots(R.words(msg), tactics), just = R.words(msg).filter(w => tactics.some(t => w.start < t.end && w.end > t.start));
+  assert.ok(all.points < R.scoreSpots(just, tactics).points / 2, `${all.points}`);
 });
