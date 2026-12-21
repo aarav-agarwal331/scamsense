@@ -80,7 +80,7 @@
 | Fall for it | **+0**, and the SCAMMED stamp |
 
 ## 🐛 KNOWN ISSUES
-- On its own, the rule layer only catches 21% of the holdout scams. The model does the heavy lifting on new wording (see the README eval). With the model, it still missed a "call the Coinbase security desk" alert and flagged a real Capital One "reply 1 or 2" alert.
+- On its own, the rule layer only catches 21% of the holdout scams on the blind run (36% after the review added two families). The model does the heavy lifting on new wording (see the README eval). With the model, it still raises false alarms on some real messages, such as a real Microsoft security code and a real Capital One "reply 1 or 2" alert.
 - A local verdict with thinking takes about 10–20 s on a laptop.
 - The small local model sometimes labels a tactic with the wrong category in sparring (the red pen is in the right place, but the explanation is off).
 - OCR can misread stylised fonts or dark-mode screenshots with low contrast. Use *Fix a word and check again*.
