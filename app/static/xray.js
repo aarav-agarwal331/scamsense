@@ -1,6 +1,6 @@
 {
 const { $, el, SVG } = window.ScamSense;
-const HOW = { redirect: "sends you on", "meta-refresh": "refreshes to", "js-redirect": "JavaScript sends you on (read, not run)" };
+const HOW = { unwrapped: "really points to", redirect: "sends you on", "meta-refresh": "refreshes to", "js-redirect": "JavaScript sends you on (read, not run)" };
 const VERDICT = {
   dangerous: ["Don't open this link.", "It ends on a page built to take your details."],
   suspicious: ["Be careful with this link.", "We found warning signs on the way."],

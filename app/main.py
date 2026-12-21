@@ -92,7 +92,7 @@ def check(body: Check, req: Request, quick: bool = False):
     if quick:
         _rate_limit(req, 60, "quick")
         r = RulesProvider().judge(body.text, a)
-        return Result(verdict=_person_first(_enough_steps(r, r), a), analysis=a, provider="rules (quick)")
+        return Result(verdict=_person_first(_enough_steps(r, r), {**a, "text": body.text}), analysis=a, provider="rules (quick)")
     _rate_limit(req, 30, "check")
     v, used = decide(body.text, a, provider)
     return Result(verdict=v, analysis=a, provider=used)
@@ -102,6 +102,8 @@ def decide(text, a, model):
     """The full verdict pipeline: the model's answer, checked against the rules. eval/run_eval.py
     scores this same function, so the numbers in the README are for what the app actually shows."""
     rules = RulesProvider().judge(text, a)
+    if getattr(model.judge, "__func__", None) is RulesProvider.judge:
+        return _person_first(_enough_steps(rules, rules), {**a, "text": text}), "rules"   # no model: the model checks below don't apply
     try:
         v, used = model.judge(text, a), model.name
         if v.risk == "safe" and SAYS_SCAM.search(v.summary):
@@ -116,19 +118,39 @@ def decide(text, a, model):
     # an expiry or a company name is part of every real code text; anything else the rules found isn't
     if v.risk != "safe" and rules.risk == "safe" and _ordinary(text, kinds, a["links"]):
         v, used = rules, used + " (overruled: an everyday message pattern with nothing asked of you)"
-    return _person_first(_enough_steps(_within_one_level(v, rules, kinds, a.get("script")), rules), a), used
+    return _person_first(_no_numbers(_enough_steps(_within_one_level(v, rules, kinds, a.get("script")), rules)), {**a, "text": text}), used
 
 
 P2P = re.compile(r"(?i)\b(venmo|zelle|cash ?app|\$[a-z]\w+)\b")
 OFF_TARGET = re.compile(r"(?i)\b(venmo|zelle|cash ?app|paypal)('s)? (official )?support\b|check if your card was|contact your bank directly to check")
 
 
+DIGITS = re.compile(r"(\+?1[-. ]?)?\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b")
+
+
+def _no_numbers(v):
+    """A small model will happily 'remember' an official number (it gave SSA's wrong). Advice never carries digits:
+    it says where to find the number instead."""
+    fix = lambda t: DIGITS.sub("the number on their official website", t)
+    return v.model_copy(update={"what_to_do": [fix(t) for t in v.what_to_do], "safe_reply": fix(v.safe_reply)})
+
+
+ACCIDENTAL = re.compile(r"(?i)\b(accidentally|by (mistake|accident)|wrong(ly)?|mistakenly) (sent|send|paid|transferred|deposited)\b|\bsend (it|the money|that) back\b|\b(return|refund) (it|the money) to\b")
+KNOWN = re.compile(r"\b([Ii]t'?s|[Tt]his is|[Ii]ts) [A-Z][a-z]+\b|(?i:\b(mom|dad|mum|grandma|grandpa|nana|son|daughter|honey|sweetie)\b)")
+
+
 def _person_first(v, a):
     """When someone asks for money as a person (a grandkid, a friend on Cash App), the one step that
     matters is reaching that person another way; app support or "your bank" isn't it."""
     kinds = {f["kind"] for f in a["findings"]}
-    if v.risk == "safe" or not ("family" in kinds or any(f["kind"] == "payment" and P2P.search(f["text"]) for f in a["findings"])):
-        return v
+    text = a.get("text", "")
+    if v.risk != "safe" and ACCIDENTAL.search(text):
+        first = ("Open your Zelle, Venmo or bank app yourself and check whether any money really arrived. Don't send anything back: "
+                 "if a payment truly came by mistake, the bank or app reverses it, not you.")
+        return v.model_copy(update={"what_to_do": [first] + [t for t in v.what_to_do if "number you already have" not in t][:3]})
+    asks_money = any(f["kind"] == "payment" for f in a["findings"])
+    if v.risk == "safe" or not ("family" in kinds or (asks_money and KNOWN.search(text))):
+        return v                          # a stranger asking for money gets the ordinary advice, not "the number you have"
     first = "Call or text them on the number you already have for them (not this one) and ask if it's really them before sending anything."
     rest = [t for t in v.what_to_do if not OFF_TARGET.search(t) and "number you already have" not in t]
     return v.model_copy(update={"what_to_do": [first] + rest[:3]})
@@ -149,7 +171,7 @@ def _readable(t):
     return t[:1].upper() + t[1:] if t else t
 
 
-SAYS_SCAM = re.compile(r"\b(is|looks like|appears to be|likely|probably) (a |an )?(scam|phish\w*|fraud)|\btactic (used )?in [\w\s-]{0,25}scams?\b|\bscam (script|tactic|pattern)|\b(common|typical|classic) [\w\s-]{0,20}scam", re.I)
+SAYS_SCAM = re.compile(r"\b(is|looks like|appears to be|likely|probably) (a |an )?(scam|phish\w*|fraud)|\btactic (used )?in [\w\s-]{0,25}scams?\b|\bscam (script|tactic|pattern)|(?<!find )(?<!no )\b(common|typical|classic) [\w\s-]{0,20}scam(?! signs)", re.I)
 # Templates the small model keeps flagging even though they ask nothing of you through the message: a one-time
 # code that says not to share it, and a bank alert that sends you to the number on your own card.
 # Only used when the rules found nothing and there's no link or phone number to act on.

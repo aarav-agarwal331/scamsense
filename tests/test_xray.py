@@ -276,3 +276,14 @@ def test_bot_check_pages_are_unseen(title):
     r = run("https://bank.example/", {"bank.example": (200, None, f"<title>{title}</title><p>Please update your browser to continue.</p>")},
             {"bank.example": "93.184.216.34"})
     assert r["verdict"] == "unseen"
+
+
+def test_round11_google_redirect_wrapper_is_unwrapped_without_fetching_it():
+    from app.xray import xray
+    seen = []
+    def transport(url, ip, host, *a, **k):
+        seen.append(host)
+        raise AssertionError("should not fetch in this test")
+    r = xray("https://www.google.com/url?q=http://10.0.0.5/signin", resolver=lambda *a, **k: [(2, 1, 6, "", ("10.0.0.5", 80))])
+    assert r["hops"][0]["how"] == "start" and r["hops"][1]["how"] == "unwrapped" and r["hops"][1]["end"] == "blocked"
+    assert "redirect" in r["hops"][0]["warnings"][0]

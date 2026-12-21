@@ -15,7 +15,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
 import httpx
-from .analyzers import BRANDS, SHORTENERS, _registrable, inspect_url
+from .analyzers import BRANDS, SHORTENERS, _registrable, inspect_url, unwrap
 
 MAX_HOPS = 8
 READ_CAP = 512 * 1024
@@ -277,6 +277,12 @@ def xray(url: str, transport=None, resolver=socket.getaddrinfo, age_fetch=None) 
             p, port = vet_url(current)
             hop.host = p.hostname
             hop.warnings = inspect_url(current)
+            inner = unwrap(current)
+            if inner and len(hops) <= MAX_HOPS:
+                # google.com/url?q=…: the wrapper's own page is a "Redirect Notice"; the click goes to the address inside
+                hop.note = "a redirect wrapper: the real address is written inside the link"
+                current, how = inner, "unwrapped"
+                continue
             if len(hops) > MAX_HOPS:
                 raise Blocked(f"redirects more than {MAX_HOPS} times, so we stopped following it")
             if time.monotonic() > deadline:

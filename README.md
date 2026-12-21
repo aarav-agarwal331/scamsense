@@ -62,17 +62,17 @@ message / screenshot ──► tesseract.js in the browser (screenshot never lea
 | **Holdout (24)** | v1.0 rules | 1.00 | 0.14 | 0.25 |
 | **Holdout (24)** | v2.0 rules, frozen (blind) | 1.00 | 0.21 | 0.35 |
 | **Holdout (24)** | v2.0 + qwen3:8b, frozen (blind) | 0.87 | 0.93 | 0.90 |
-| Holdout (24) | v2.0 rules, current build | 1.00 | 0.64 | 0.78 |
+| Holdout (24) | v2.0 rules, current build, as the rules-only app shows it | 1.00 | 0.71 | 0.83 |
 | Holdout (24) | v2.0 + qwen3:8b, current build, full app pipeline | 0.93 | 0.93 | 0.93 |
 | Reviewer probe (33) | v1.0 rules | 0.83 | 0.31 | 0.46 |
-| Reviewer probe (33) | v2.0 rules, current build | 1.00 | 0.62 | 0.77 |
+| Reviewer probe (33) | v2.0 rules, current build, as the rules-only app shows it | 1.00 | 0.81 | 0.90 |
 | Reviewer probe (33) | v2.0 + qwen3:8b, current build, full app pipeline | 0.73 | 1.00 | 0.84 |
 
 The bold rows are the honest blind numbers. After the first judge review we added scam families and rules, some prompted by the holdout's misses, so the current-build rows aren't blind; they show where the build is, not proof. "Full app pipeline" means the model's answer after the checks the app applies (the rules floor, the injection guards, the real-alert templates), via the same `decide()` function the app uses. Earlier builds of this README scored the raw model, which skipped those checks.
 
 All model rows use a local 8-billion-parameter model on a laptop, and it wobbles from run to run by a message or two. The hosted build is meant to use Claude, but we had no API key while building, so Claude's accuracy is **not measured**. Run `python eval/run_eval.py --provider claude --set holdout` with a key to fill it in.
 
-`eval/probe.jsonl` is the 33 messages the fourth reviewer wrote to break it (17 real, 16 scams). It shows the cost honestly: **the app flags 5–6 of the 17 real messages** as *suspicious* (never *scam*); on the latest run 6: a kid on a friend's phone asking for a ride, a Venmo-me-your-half, a library late fee, a doctor's "reply C to confirm", a friend's "bitcoin questions, call me later", a UPS app notice. It varies by a message or two between runs. Standard real code and card alerts are pinned to safe. Rules alone raise no false alarms there but miss 6 of 16 scams. We think "check another way" on a real message costs less than "looks OK" on a scam, but it is a real cost.
+`eval/probe.jsonl` is the 33 messages the fourth reviewer wrote to break it (17 real, 16 scams). It shows the cost honestly: **the app flags 5–6 of the 17 real messages** as *suspicious* (never *scam*); on the latest run 6: a kid on a friend's phone asking for a ride, a Venmo-me-your-half, a library late fee, a doctor's "reply C to confirm", a friend's "bitcoin questions, call me later", a UPS app notice. It varies by a message or two between runs. Standard real code and card alerts are pinned to safe. The rules-only app (what the live demo runs without an AI key) raises no false alarms there and misses 3 of 16 scams; a test runs that exact path over all three sets and fails on any false alarm. Until review round 11 the rules rows scored the analyzer alone, not the verdict the rules-only app shows, and a bug in that path showed "Be careful" on ordinary messages on the live site for about an hour. We think "check another way" on a real message costs less than "looks OK" on a scam, but it is a real cost.
 
 The tuning set shows the rules got better. The holdout shows the honest picture: rules on their own miss most scams they weren't written for, and the model is what makes ScamSense work on new ones. That's why the rules are the evidence and the model makes the call. Reproduce with `python eval/run_eval.py --set holdout --provider ollama`.
 
@@ -85,7 +85,7 @@ uvicorn app.main:app --reload    # open http://localhost:8000
 ```
 Force a mode with `SCAMSENSE_PROVIDER=claude|ollama|rules`. Turn off the domain-age lookup with `SCAMSENSE_RDAP=0`.
 
-Tests: `pytest -q` (138 Python tests) and `node --test tests/js` (10 JS tests for the red-pen geometry and sparring score).
+Tests: `pytest -q` (145 Python tests) and `node --test tests/js` (10 JS tests for the red-pen geometry and sparring score).
 
 Live demo: **https://genhacks-scamsense.vercel.app** (rules-only for now: no AI key is set there yet, and the page says so).
 

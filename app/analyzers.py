@@ -42,7 +42,7 @@ TWO_PART_SUFFIXES = {"co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "co.in", "c
 PATTERNS = [
     ("urgency", 2, r"\b(urgent|immediately|asap|within \d+ ?(hours?|minutes?|hrs?)|act now|final notice|last chance|today only|by tonight|for the next hour|expire[sd]?|expires? tonight|suspend(ed)?|locked|deactivat\w+)\b",
      "Pressure to act fast so you don't stop and think"),
-    ("payment", 3, r"\b((need|send|wire|get) (me )?\$\s?[\d,]{3,}\b(?=[\s\S]{0,40}\b(bail|lawyer|jail|hospital|accident|fine|bond)\b)|(need|send) (me )?\$\s?[\d,]{3,} for (bail|a lawyer|the lawyer|the hospital|my bail)|pay (it |now |online |the \w+ )?(at|via|here|on|through) (?=\S*\.)|gift ?cards?|itunes card|google play card|steam card|(target|apple|walmart|amazon|best buy|ebay|sephora|razer gold|google play) cards|scratch (off )?the backs?|(send|text) (me )?(pics|photos|pictures) of (the )?(backs?|cards?|codes?)|prepaid (debit |visa )?card|bitcoin|btc|crypto|usdt|wire transfer|western union|moneygram|zelle|cash ?app|venmo)\b",
+    ("payment", 3, r"\b((accidentally|mistakenly) (sent|paid|transferred) (you )?\$?\d*|send (it|the money) back|(photos?|pics?|pictures?) of (the )?backs?|(need|send|wire|get) (me )?\$\s?[\d,]{3,}\b(?=[\s\S]{0,40}\b(bail|lawyer|jail|hospital|accident|fine|bond)\b)|(need|send) (me )?\$\s?[\d,]{3,} for (bail|a lawyer|the lawyer|the hospital|my bail)|pay (it |now |online |the \w+ )?(at|via|here|on|through) (?=\S*\.)|gift ?cards?|itunes card|google play card|steam card|(target|apple|walmart|amazon|best buy|ebay|sephora|razer gold|google play) cards|scratch (off )?the backs?|(send|text) (me )?(pics|photos|pictures) of (the )?(backs?|cards?|codes?)|prepaid (debit |visa )?card|bitcoin|btc|crypto|usdt|wire transfer|western union|moneygram|zelle|cash ?app|venmo)\b",
      "Asks for money in a way that's hard to check or get back"),
     ("secrets", 3, r"\b((send|share|tell|give|read|forward|text|reply with)( it)?( me| us)?( back)? (the |your |that |this |ur )?(\d[- ]?digit )?(verification |security |one[- ]time |2fa |login |confirmation )?(code|otp|passcode)( (we|that) (just )?(sent|texted|went))?|(send|give|tell|share|confirm|enter|type|reply with|text)( me| us)? (your|ur) (pin|password|passcode|pass|login|code)|(your|ur) (pin|password|passcode) (is needed|is required|to verify)|social security number|ssn|login details|username (and|\+|&) password|confirm your [\w ]{0,25}(number|date of birth|dob|ssn)|(reply|respond|text back) with your [\w ]{0,25}(number|birthday|dob|ssn|date of birth)|date of birth|(enter|type) your \w+ login|verify your (account|identity))\b",
      "Asks for a code, password or personal number"),
@@ -64,6 +64,8 @@ PATTERNS = [
      "Asks you to reply so a blocked link starts working, a trick to get past your phone's spam filter"),
     ("threat", 3, r"\b(warrant|missed jury duty|failed to appear|deputy will|deputies|bench warrant|(fine|bond|penalty) of \$|disconnect(ion|ed)|scheduled for (disconnection|shut ?off)|(power|electric(ity)?|gas|water|service|internet) (will be |is being |is |gets )?(shut ?off|shut down|disconnected|cut off|cut|turned off|suspended)|arrest(ed)?|legal action|lawsuit|going to get banned|will be (banned|deleted)|reported your (\w+ )?account|infected|virus|do not turn off)\b",
      "Scares you with a penalty: arrest, a fine, a shut-off, a ban or a virus"),
+    ("remote_access", 4, r"\b((install|download|open) (\w+ )?(anydesk|teamviewer|ultraviewer|supremo|logmein|quick ?assist|screenconnect)|(anydesk|teamviewer) (id|code)|remote (access|support) (app|session|tool))\b",
+     "Asks you to install a remote-control app, which lets them into your computer and bank"),
     ("callback", 2, r"\b(call (us |now |today )?(at |on )?\+?1?[-. (]*8(00|33|44|55|66|77|88)\b|call (our|the) (\w+ )?(support|fraud|security|help|billing) (line|team|desk|department)|(a |our )?(specialist|agent|representative|technician) will (call|contact) you|call [\w ]{0,25}(support|security|fraud|help)( team| line)? (at|on) \+?1?[-. (]*8\d\d|call our technicians|press 1|read us the (code|one-time code)|call (us |our \w+ )?(now |immediately |right away )?(at|on) \+?1?[-. (]*8\d\d)",
      "Wants you to call or talk to them, where they can pressure you"),
     ("refund", 2, r"\b(subscription (has )?(been )?renewed|auto-?renew(ed|al)|(order|purchase) of .{0,40}\b(was )?(placed|confirmed)|to cancel( (and|for) (a|your) refund)?|get a refund|refund (department|team|desk))\b",
@@ -101,7 +103,7 @@ SCRIPTS = [
      "A job paying a lot for simple online tasks. Later, you're asked to pay to 'unlock' your earnings."),
     ("Wrong-number crypto romance", {"investment"}, {"payment", "move_chat"},
      "A friendly stranger 'texts the wrong number', builds trust, then pitches a crypto investment."),
-    ("Refund / tech-support callback", {"refund"}, {"callback", "urgency", "impersonation", "threat"},
+    ("Refund / tech-support callback", {"refund", "remote_access"}, {"callback", "urgency", "impersonation", "threat"},
      "A fake receipt or renewal for something you didn't buy, so you call their number 'to cancel' and they talk you into remote access or a 'refund' payment."),
     ("Fake seller", {"prepay"}, {"payment", "urgency"},
      "A seller with a great deal who needs payment first through Zelle, Cash App or 'friends and family', then disappears."),
@@ -173,8 +175,29 @@ def _looks_like(part: str, brand: str) -> bool:
 URL_RE = re.compile(r"\b((?:https?://|www\.)[^\s<>\"']+|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|gov|top|xyz|icu|click|live|info|shop|buzz|ly|gg|co|io|me|support|online|sbs|lol|cyou|rest|mom|app|vip|site|cc|dev|biz|us|uk|ca|de|link|store|tk|ml|ga|cf|gq|pw|ws|tv|ai|fun|website|space|cloud|help|page|win|bid|cfd)(?:\.[a-z]{2})?(?![\w-])(?:/[^\s<>\"']*)?)", re.I)
 
 
+WRAPPERS = {"google.com": ("/url", "q"), "www.google.com": ("/url", "q"), "l.facebook.com": ("/l.php", "u"),
+            "lm.facebook.com": ("/l.php", "u"), "l.instagram.com": ("/", "u"), "out.reddit.com": ("/", "url"),
+            "slack-redir.net": ("/link", "url"), "href.li": ("/", None)}
+
+
+def unwrap(url: str) -> str | None:
+    """google.com/url?q=<real link> and friends: the address the click really goes to, or None."""
+    from urllib.parse import parse_qs, unquote
+    u = url if re.match(r"https?://", url, re.I) else "http://" + url
+    p = urlsplit(u)
+    w = WRAPPERS.get((p.hostname or "").lower())
+    if not w or not p.path.startswith(w[0]):
+        return None
+    inner = (parse_qs(p.query).get(w[1]) or [""])[0] if w[1] else unquote(p.query)
+    return inner if re.match(r"https?://", inner, re.I) else None
+
+
 def inspect_url(raw: str) -> list[str]:
     """Return human-readable warnings for one link."""
+    inner = unwrap(raw)
+    if inner:
+        return [f"hides another address inside a {urlsplit(raw if '://' in raw else 'http://' + raw).hostname} redirect: "
+                f"{urlsplit(inner).hostname}"] + inspect_url(inner)
     url = raw if re.match(r"https?://", raw, re.I) else "http://" + raw
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
@@ -307,7 +330,7 @@ def analyze(text: str) -> dict:
 
 # What a scam needs you to do through the message itself: tap, pay, share, call, reply, move, or
 # act on a story/threat/offer. A library's "final notice ... late fee" has none of these.
-ACTIONS = {"link", "payment", "secrets", "callback", "reply_trick", "move_chat", "prepay", "upgrade", "family", "threat", "job",
+ACTIONS = {"remote_access", "link", "payment", "secrets", "callback", "reply_trick", "move_chat", "prepay", "upgrade", "family", "threat", "job",
            "investment", "ai_instruction", "prize", "refund", "toll"}
 
 

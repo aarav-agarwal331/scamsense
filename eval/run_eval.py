@@ -30,6 +30,13 @@ def score(rows, preds):
     return {"tp": tp, "fp": fp, "fn": fn, "precision": round(prec, 3), "recall": round(rec, 3), "f1": round(f1, 3)}
 
 
+def _rules_decide(t):
+    from app.analyzers import analyze
+    from app.main import decide
+    from app.providers import RulesProvider
+    return decide(t, analyze(t), RulesProvider())[0].risk != "safe"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--provider", help="also judge with this provider (claude/ollama)")
@@ -39,7 +46,8 @@ def main():
     rows = [json.loads(l) for l in (ROOT / "eval" / f"{args.set}.jsonl").read_text().splitlines() if l.strip()]
     from app.analyzers import analyze
     systems = {"v1.0 rules": lambda t, a=load_v1().analyze: a(t)["level"] != "low",
-               "v2.0 rules": lambda t: analyze(t)["level"] != "low"}
+               # what the rules-only app shows (the live demo without an AI key), not just the analyzer's level
+               "v2.0 rules": lambda t: _rules_decide(t)}
     if args.provider:
         import os
         os.environ["SCAMSENSE_PROVIDER"] = args.provider

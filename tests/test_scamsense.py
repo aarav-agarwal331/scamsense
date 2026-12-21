@@ -293,3 +293,43 @@ def test_round10_rules_only_cases():
     assert q("Hello! Amazon HR here. Remote role reviewing products, $350/day, no experience needed. Reply YES and add our recruiter on Telegram @amz_hr_jess")["verdict"]["risk"] != "safe"
     a = q("Grandpa it's Tyler, new phone. need $900 for a lawyer by tonight and mom can't know")["analysis"]
     assert "family" in {f["kind"] for f in a["findings"]}
+
+
+@pytest.mark.parametrize("name", ["messages", "holdout", "probe"])
+def test_rules_only_deploy_path_raises_no_false_alarms(name):
+    """Eleventh judge: on the rules-only live site, the rules' own "We didn't find common scam signs" tripped the
+    model-contradiction check and every clean message showed CAREFUL. Score the deployed path itself."""
+    import json
+    from pathlib import Path
+    from app.main import decide
+    from app.analyzers import analyze
+    from app.providers import RulesProvider
+    rows = [json.loads(l) for l in (Path(__file__).parent.parent / "eval" / f"{name}.jsonl").read_text().splitlines()]
+    flagged_real = [r["text"] for r in rows if r["label"] == "safe" and decide(r["text"], analyze(r["text"]), RulesProvider())[0].risk != "safe"]
+    assert not flagged_real, flagged_real
+
+
+def test_round11_advice_never_carries_a_phone_number_the_model_made_up(monkeypatch):
+    _jumpy(monkeypatch, risk="scam", summary="Scam.")
+    import app.main as main
+    from app.schema import Verdict
+    monkeypatch.setattr(main.provider, "judge", lambda *a: Verdict(risk="scam", scam_type="x", summary="Scam.", red_flags=[], safe_reply="",
+                        family_alert="", what_to_do=["Call the official SSA number 1-800-772-1372", "Don't reply"]))
+    v = client.post("/api/check", json={"text": "Social Security Administration: your SSN has been suspended. Call 202-555-0147 now."}).json()["verdict"]
+    assert not any(main.DIGITS.search(t) for t in v["what_to_do"])
+
+
+def test_round11_accidental_payment_and_stranger_advice():
+    q = lambda t: client.post("/api/check?quick=1", json={"text": t}).json()["verdict"]
+    v = q("Hey! So sorry, I accidentally sent you $300 on Zelle, can you send it back to this number?")
+    assert v["risk"] != "safe" and "check whether any money really arrived" in v["what_to_do"][0]
+    v = q("Hey it's Mark from church, can you get 2 Google Play cards for my niece's birthday? I'll pay you back Sunday")
+    assert "number you already have" in v["what_to_do"][0]
+
+
+def test_round11_wrapped_link_and_remote_access():
+    q = lambda t: client.post("/api/check?quick=1", json={"text": t}).json()
+    r = q("Your account access is limited. Restore it here: https://www.google.com/url?q=https://paypa1-secure-login.com/signin")
+    assert r["verdict"]["risk"] != "safe" and "redirect" in r["analysis"]["links"][0]["warnings"][0]
+    r = q("Microsoft support: your PC is infected. Install AnyDesk and read me the 9-digit ID")
+    assert r["analysis"]["script"]["name"] == "Refund / tech-support callback"
