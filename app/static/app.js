@@ -154,6 +154,10 @@ async function render(text, { verdict: v, analysis: a }, isExample, words) {
     if (seen.has(f.kind) && f.kind !== "link") { body.append(el("q", null, f.text), " More of the same script."); li.append(body); return li; }
     seen.add(f.kind);
     body.append(el("q", null, f.text), " " + f.why.replace(/^Suspicious link: it /, "This link ") + ".");
+    if (f.kind === "link" && !isExample) {
+      const b = el("button", "linkish xbtn", "X-ray where it goes"); b.type = "button";
+      b.onclick = () => window.ScamSense.xray(f.text); body.append(b);
+    }
     li.append(body); return li;
   });
   $("flags").replaceChildren(...notes);

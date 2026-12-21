@@ -18,6 +18,7 @@
 
 <nav class="tabs band" aria-label="Tools" role="tablist">
   <button role="tab" id="tab-check" aria-controls="mode-check" aria-selected="true" data-mode="check"><b>1</b> Check a message</button>
+  <button role="tab" id="tab-xray" aria-controls="mode-xray" aria-selected="false" data-mode="xray" tabindex="-1"><b>2</b> X-ray a link</button>
 </nav>
 
 <main class="band desk" id="mode-check" role="tabpanel" aria-labelledby="tab-check">
@@ -74,6 +75,30 @@
   </section>
 </main>
 
+<main class="band desk xray" id="mode-xray" role="tabpanel" aria-labelledby="tab-xray" hidden>
+  <section class="xleft">
+    <form class="xform" id="xform">
+      <label for="xurl">Paste the link. We follow it for you, so you never have to open it.</label>
+      <div class="xrow">
+        <input id="xurl" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="bit.ly/… or the link from the text" maxlength="2000">
+        <button id="xgo" class="dark">X-ray it</button>
+      </div>
+      <p class="xsample">Nothing to test? <button type="button" class="linkish" id="xsample">Watch a recorded toll-scam link</button></p>
+    </form>
+    <ol class="chain" id="chain" aria-label="Where the link goes, step by step"></ol>
+  </section>
+  <section class="notes" aria-live="polite">
+    <h2 id="xsummary">Where does that link really go?</h2>
+    <p class="type" id="xsub">Scam links bounce through shorteners and trackers before landing on a fake page. Our server follows each hop with no cookies and no JavaScript, refuses anything that points into a private network, and gives up after 8 hops.</p>
+    <ol class="flags" id="xsigns"></ol>
+    <div class="landing" id="landing" hidden>
+      <h3>The page it lands on</h3>
+      <p class="ltitle" id="ltitle"></p>
+      <ul class="checks" id="lchecks"></ul>
+    </div>
+  </section>
+</main>
+
 <section class="band try" id="try">
   <h3>Try one we've seen going around</h3>
   <div class="chips">
@@ -89,5 +114,6 @@
 <footer class="band foot">ScamSense gives advice, not guarantees. When in doubt, contact the person or company through a number or app you already trust, never one from the message.</footer>
 <script src="redpen.js"></script>
 <script src="app.js"></script>
+<script src="xray.js"></script>
 </body>
 </html>

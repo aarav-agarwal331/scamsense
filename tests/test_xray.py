@@ -1,0 +1,149 @@
+"""Link X-ray: SSRF guards (checked on every hop), chain following, page reading."""
+import socket
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from app import xray as xr
+from app.main import app
+
+
+def dns(table):
+    def resolve(host, port, **kw):
+        if host not in table:
+            raise socket.gaierror("nx")
+        ips = table[host] if isinstance(table[host], list) else [table[host]]
+        return [(socket.AF_INET6 if ":" in ip else socket.AF_INET, 0, 0, "", (ip, port)) for ip in ips]
+    return resolve
+
+
+def net(routes, seen=None):
+    """routes: host -> (status, location, html)"""
+    def handler(req):
+        host = req.headers["host"]
+        if seen is not None:
+            seen.append((req.url.host, host, req.extensions.get("sni_hostname")))
+        status, loc, html = routes[host]
+        return httpx.Response(status, headers={"location": loc} if loc else {"content-type": "text/html"}, text=html)
+    return httpx.MockTransport(handler)
+
+
+NO_AGE = lambda reg: {}
+
+
+def run(url, routes, table, **kw):
+    return xr.xray(url, transport=net(routes, kw.get("seen")), resolver=dns(table), age_fetch=NO_AGE)
+
+
+@pytest.mark.parametrize("url,why", [
+    ("ftp://files.example.com/x", "isn't a web link"),
+    ("javascript:alert(1)", "isn't a web link"),
+    ("https://paypal.com@evil.example/login", "user name"),
+    ("http://example.com:6379/", "unusual port"),
+    ("http://127.0.0.1/", "private network"),
+    ("http://[::1]/", "private network"),
+    ("http://169.254.169.254/latest/meta-data/", "metadata"),
+    ("http://[::ffff:10.0.0.1]/", "private network"),
+])
+def test_refuses_bad_targets_before_any_request(url, why):
+    r = xr.xray(url, transport=net({}), resolver=dns({}), age_fetch=NO_AGE)
+    assert r["hops"][-1]["end"] == "blocked" and why in r["hops"][-1]["note"], r["hops"][-1]
+
+
+@pytest.mark.parametrize("ip", ["10.1.2.3", "192.168.0.7", "100.64.0.1", "172.16.5.5", "fe80::1", "0.0.0.0", "224.0.0.1"])
+def test_domain_that_resolves_inside_is_refused(ip):
+    r = run("http://sneaky.example/", {}, {"sneaky.example": ip})
+    assert r["hops"][0]["end"] == "blocked"
+
+
+def test_one_private_address_in_the_answer_is_enough_to_refuse():
+    r = run("http://mixed.example/", {"mixed.example": (200, None, "hi")}, {"mixed.example": ["93.184.216.34", "10.0.0.2"]})
+    assert r["hops"][0]["end"] == "blocked"
+
+
+def test_redirect_into_private_network_is_caught_on_that_hop():
+    r = run("https://short.example/a", {"short.example": (302, "http://169.254.169.254/latest/", "")},
+            {"short.example": "93.184.216.34"})
+    assert [h["end"] for h in r["hops"]] == ["", "blocked"]
+    assert "metadata" in r["hops"][1]["note"]
+
+
+def test_redirect_to_hostname_that_now_resolves_private():
+    r = run("https://a.example/", {"a.example": (301, "https://b.example/", "")},
+            {"a.example": "93.184.216.34", "b.example": "127.0.0.1"})
+    assert r["hops"][1]["end"] == "blocked"
+
+
+def test_connects_to_the_vetted_ip_with_the_real_host_and_sni():
+    seen = []
+    run("https://shop.example/x", {"shop.example": (200, None, "<title>Shop</title>")}, {"shop.example": "93.184.216.34"}, seen=seen)
+    assert seen == [("93.184.216.34", "shop.example", "shop.example")]
+
+
+def test_stops_after_eight_hops():
+    routes = {f"h{i}.example": (302, f"https://h{i + 1}.example/", "") for i in range(20)}
+    table = {f"h{i}.example": "93.184.216.34" for i in range(20)}
+    r = run("https://h0.example/", routes, table)
+    assert len(r["hops"]) == 9 and r["hops"][-1]["end"] == "blocked" and "more than 8" in r["hops"][-1]["note"]
+
+
+def test_follows_meta_refresh_and_reads_js_redirect_without_running_it():
+    routes = {"a.example": (200, None, '<meta http-equiv="refresh" content="0;URL=\'https://b.example/go\'">'),
+              "b.example": (200, None, '<script>window.location.href = "https://c.example/land";</script>'),
+              "c.example": (200, None, "<title>Done</title>")}
+    r = run("https://a.example/", routes, {h: "93.184.216.34" for h in routes})
+    assert [h["how"] for h in r["hops"]] == ["start", "meta-refresh", "js-redirect"]
+    assert r["final"]["title"] == "Done"
+
+
+PHISH = """<html><head><title>PayPal: Confirm your account</title></head><body><svg><title>logo</title></svg>
+<h1>Log in to PayPal</h1><form><input name="email"><input type="password" name="pw">
+<input autocomplete="cc-number" name="c"></form></body></html>"""
+
+
+def test_landing_page_with_brand_login_and_card_form():
+    r = run("https://paypal-help.example/", {"paypal-help.example": (200, None, PHISH)}, {"paypal-help.example": "93.184.216.34"})
+    f = r["final"]
+    assert f["title"] == "PayPal: Confirm your account"      # the svg <title> doesn't leak in
+    assert f["password"] and f["card"] and f["impersonates"] == "PayPal"
+    assert r["verdict"] == "dangerous"
+
+
+def test_brand_on_its_own_domain_is_not_impersonation():
+    r = run("https://www.paypal.com/", {"www.paypal.com": (200, None, PHISH)}, {"www.paypal.com": "93.184.216.34"})
+    assert r["final"]["impersonates"] is None
+
+
+def test_news_page_that_mentions_a_brand_is_not_impersonation():
+    html = "<title>PayPal shares rise</title><h1>PayPal shares rise</h1><p>Markets</p>"
+    r = run("https://news.example/", {"news.example": (200, None, html)}, {"news.example": "93.184.216.34"})
+    assert r["final"]["impersonates"] is None and r["verdict"] == "no-signs"
+
+
+def test_young_domain_is_a_sign():
+    r = xr.xray("https://new.example/", transport=net({"new.example": (200, None, "<title>x</title>")}),
+                resolver=dns({"new.example": "93.184.216.34"}),
+                age_fetch=lambda reg: {"events": [{"eventAction": "registration", "eventDate": xr._days_ago(3)}]})
+    assert r["final"]["age_days"] == 3 and any("registered only 3 days" in s for s in r["signs"])
+
+
+def test_read_cap():
+    big = "<title>big</title>" + "A" * (xr.READ_CAP * 3)
+    status, _, body = xr._fetch("https://big.example/", "93.184.216.34", "big.example",
+                                net({"big.example": (200, None, big)}), deadline=xr.time.monotonic() + 5)
+    assert status == 200 and len(body) <= xr.READ_CAP
+
+
+def test_recorded_sample_chain():
+    r = xr.sample()
+    assert r["sample"] and r["verdict"] == "dangerous" and len(r["hops"]) == 4
+    assert r["final"]["impersonates"] == "E-ZPass" and r["final"]["card"]
+
+
+def test_api_rate_limit_and_validation():
+    c = TestClient(app)
+    assert c.post("/api/xray", json={"url": "x"}).status_code == 422
+    xr_hits = __import__("app.main", fromlist=["_hits"])._hits
+    xr_hits.clear()
+    codes = [c.post("/api/xray", json={"url": "http://127.0.0.1/"}, headers={"x-forwarded-for": "9.9.9.9"}).status_code for _ in range(22)]
+    assert codes[:20] == [200] * 20 and codes[-1] == 429
+    assert c.get("/api/xray/sample").json()["verdict"] == "dangerous"
