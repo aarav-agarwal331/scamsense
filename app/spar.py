@@ -86,7 +86,11 @@ Rules for you:
 - If the player pushes back, try one new angle (guilt, urgency, authority) instead of giving up.
 - First read the player's last reply and classify it: fell_for_it (agreed to pay, sent info, clicked), pushed_back, stalling, shut_it_down (refused firmly, said they'd verify another way, blocked), or none if there is no reply.
 - Never repeat an earlier message. Move the story forward; this turn's beat is given below.
-- List the tactics in your own message with short exact quotes (2 to 6 words each)."""
+- List the tactics in your own message with short exact quotes (2 to 6 words each), choosing the tactic name carefully:
+  urgency = rushing them; family = pretending to be family / the emergency story; secrecy = keep it secret; payment = gift cards, crypto, wire, Zelle;
+  secrets = asking for a password, code, login or card; prize = free stuff they didn't enter for; threat = police, arrest, ban, suspension, legal action;
+  impersonation = claiming to be a company or agency; link = a URL; fee = a small charge; toll = unpaid toll; reply_trick = "reply Y to activate";
+  callback = call us; move_chat = move to another app; investment = money-making pitch; job = job offer."""
 
 # Reading the player's reply. Order matters: anything that hands over money, a card, a code or a
 # password loses, even if the same reply also says "verify" or "don't block me".
@@ -116,24 +120,34 @@ def read_reply(text: str) -> str | None:
     return None
 
 
+LABEL = {"urgency": "pressure to hurry", "payment": "a payment that's hard to get back", "secrets": "a grab for your login, code or card",
+         "prize": "a prize you didn't enter for", "impersonation": "pretending to be someone official", "family": "the family-emergency story",
+         "secrecy": "a push to keep it secret", "delivery": "the stuck-package story", "fee": "a small fee to get your card",
+         "toll": "the unpaid-toll story", "reply_trick": "a trick to get you to reply", "threat": "a threat to scare you",
+         "callback": "a push to call them", "job": "a too-good-to-be-true job", "move_chat": "a move to another app",
+         "investment": "an investment pitch", "upgrade": "a fake fee to get paid", "link": "a link to a fake site"}
+
+
 def locate(message: str, tactics: list[dict]) -> list[dict]:
-    """Model quotes + analyzer findings -> non-overlapping spans with start/end (code points)."""
-    spans = []
-    for f in analyze(message)["findings"]:
-        spans.append({"start": f["start"], "end": f["end"], "kind": f["kind"], "why": WHY.get(f["kind"], f["why"]), "text": f["text"]})
-    low = message.lower()
-    for t in tactics:
-        q = t["quote"].strip().strip('"“”')
-        i = low.find(q.lower()) if len(q) >= 3 else -1
-        if i >= 0:
-            spans.append({"start": i, "end": i + len(q), "kind": t["tactic"], "why": WHY.get(t["tactic"], ""), "text": message[i:i + len(q)]})
+    """Analyzer findings first (their explanations are written by us); then the model's own tags,
+    only where the analyzer found nothing, explained as what the scammer *said* it was doing."""
+    spans = [{"start": f["start"], "end": f["end"], "kind": f["kind"], "why": WHY.get(f["kind"], f["why"]), "text": f["text"], "by": "rules"}
+             for f in analyze(message)["findings"]]
     spans.sort(key=lambda s: (s["start"], -(s["end"] - s["start"])))
     out, pos = [], -1
     for s in spans:
         if s["start"] >= pos:
             out.append(s)
             pos = s["end"]
-    return out
+    low = message.lower()
+    for t in tactics:
+        q = t["quote"].strip().strip('"“”')
+        i = low.find(q.lower()) if len(q) >= 3 else -1
+        if i < 0 or any(i < o["end"] and i + len(q) > o["start"] for o in out):
+            continue
+        out.append({"start": i, "end": i + len(q), "kind": t["tactic"], "text": message[i:i + len(q)], "by": "model",
+                    "why": "The AI scammer used this as " + LABEL.get(t["tactic"], "a pressure tactic")})
+    return sorted(out, key=lambda s: s["start"])
 
 
 def _similar(a: str, b: str) -> bool:

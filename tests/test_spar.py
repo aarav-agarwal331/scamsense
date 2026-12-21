@@ -107,3 +107,11 @@ def test_repeated_or_long_winded_model_output_is_not_used():
     long_quote = [{"quote": "Hi grandma it's me, new number! Don't tell", "tactic": "secrecy"}]
     t = spar.turn("grandkid", [], provider=FakeModel(tactics=long_quote))
     assert not any(x["kind"] == "secrecy" and x["text"].startswith("Hi") for x in t["tactics"])
+
+
+def test_analyzer_explains_its_own_spans_and_model_tags_are_framed():
+    msg = "I'm kind of scared. Please don't tell mom, she'll freak out"
+    spans = spar.locate(msg, [{"quote": "don't tell mom", "tactic": "threat"}, {"quote": "she'll freak out", "tactic": "threat"}])
+    by_text = {s["text"]: s for s in spans}
+    assert by_text["don't tell mom"]["by"] == "rules" and by_text["don't tell mom"]["kind"] != "threat"
+    assert by_text["she'll freak out"]["why"].startswith("The AI scammer used this as")
