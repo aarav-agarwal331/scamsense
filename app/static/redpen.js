@@ -64,7 +64,7 @@
 
   // A hand-drawn loop around a box: a bit more than one turn, slightly tilted, never a clean ellipse.
   function loopPath(box, seed = 1) {
-    const r = rng(seed), padX = 6 + (box.y1 - box.y0) * 0.25, padY = 3 + (box.y1 - box.y0) * 0.2;
+    const r = rng(seed), padX = 3 + (box.y1 - box.y0) * 0.12, padY = 2 + (box.y1 - box.y0) * 0.14;
     const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
     const rx = (box.x1 - box.x0) / 2 + padX, ry = (box.y1 - box.y0) / 2 + padY;
     const tilt = (r() - 0.5) * 0.08, start = -2.3 + r() * 0.4, turn = Math.PI * 2 * (1.08 + r() * 0.06);

@@ -49,3 +49,8 @@ def test_api_rules_mode():
     v = r.json()["verdict"]
     assert v["risk"] == "scam" and v["what_to_do"] and v["family_alert"]
     assert TestClient(app).post("/api/check", json={"text": ""}).status_code == 422
+
+
+def test_api_quick_mode_answers_from_rules():
+    r = TestClient(app).post("/api/check?quick=1", json={"text": GRANDKID})
+    assert r.status_code == 200 and r.json()["provider"] == "rules (quick)" and r.json()["verdict"]["risk"] == "scam"

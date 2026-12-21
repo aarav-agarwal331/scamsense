@@ -64,9 +64,14 @@ def example():
 
 
 @app.post("/api/check", response_model=Result)
-def check(body: Check, req: Request):
-    _rate_limit(req, 30, "check")
+def check(body: Check, req: Request, quick: bool = False):
+    """quick=1 answers from the rules alone, in milliseconds, so the UI can draw the red pen
+    while the model is still thinking."""
     a = analyze(body.text)
+    if quick:
+        _rate_limit(req, 60, "quick")
+        return Result(verdict=RulesProvider().judge(body.text, a), analysis=a, provider="rules (quick)")
+    _rate_limit(req, 30, "check")
     try:
         v, used = provider.judge(body.text, a), provider.name
     except Exception:

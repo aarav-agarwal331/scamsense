@@ -15,6 +15,7 @@ const SVG = (tag, attrs) => { const n = document.createElementNS("http://www.w3.
 window.ScamSense = { $, el, SVG };
 
 fetch("/api/health").then(r => r.json()).then(h => {
+  window.ScamSenseModel = h.provider;
   $("provider").textContent = h.provider === "rules" ? "No AI model connected: verdicts come from our rule checks only." : `Verdicts written by ${h.provider}, from our rule checks.`;
 });
 
@@ -39,18 +40,37 @@ document.addEventListener("paste", (e) => {
 
 function busy(on, label = "…") { $("go").disabled = on; $("go").textContent = on ? label : "Check"; }
 
-async function postCheck(text) {
-  const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+async function postCheck(text, quick) {
+  const r = await fetch("/api/check" + (quick ? "?quick=1" : ""), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
   const body = await r.json();
   if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Couldn't check that message.");
   return body;
 }
 
+// The rule check answers in milliseconds and the model can take a few seconds, so show the
+// red pen right away and let the model's verdict replace it when it arrives.
+let ticket = 0;
+async function checkBoth(text, words) {
+  const mine = ++ticket;
+  const full = postCheck(text);
+  if (window.ScamSenseModel !== "rules") {
+    try {
+      const quick = await postCheck(text, true);
+      if (mine === ticket) { await render(text, quick, false, words); $("provider").textContent = "Red pen from our rule checks. The AI is double-checking the verdict…"; $("notes").classList.add("pending"); }
+    } catch {}
+  }
+  const body = await full;
+  if (mine !== ticket) return;
+  $("notes").classList.remove("pending");
+  await render(text, body, false, words, true);
+  $("provider").textContent = body.provider.startsWith("rules") ? "No AI model connected: verdicts come from our rule checks only." : `Verdict written by ${body.provider}, from our rule checks.`;
+}
+
 async function checkText() {
   const text = $("msg").value.trim();
   if (!text) { $("msg").focus(); return; }
-  busy(true); setReading("Checking it over…");
-  try { const body = await postCheck(text); showText(); render(text, body, false); $("msg").value = ""; }
+  busy(true); setReading("Checking it over…"); showText();
+  try { const p = checkBoth(text); $("msg").value = ""; setTimeout(() => setReading(""), 400); await p; }
   catch (e) { $("summary").textContent = e.message; $("why").textContent = ""; }
   finally { busy(false); setReading(""); }
 }
@@ -78,9 +98,8 @@ async function checkImage(file) {
     const { text, words } = RedPen.ocrText(data.blocks);
     if (!text.trim()) throw new Error("We couldn't find any words in that picture. Try a sharper screenshot, or paste the text.");
     setReading("Checking the words…");
-    const body = await postCheck(text.slice(0, 5000));
     setReading("");
-    render(text, body, false, words);
+    await checkBoth(text.slice(0, 5000), words);
   } catch (e) { setReading(""); $("summary").textContent = e.message; }
   finally { busy(false); }
 }
@@ -97,13 +116,14 @@ function showText() {
 
 // Ink the screenshot: a hand-drawn loop (or underline, for links) around each finding,
 // drawn on one stroke at a time so it reads like someone marking it up.
-function inkScreenshot(findings, words) {
+function inkScreenshot(text, findings, words) {
   const img = $("shotImg"), svg = $("ink");
   const draw = () => {
     const W = img.naturalWidth, H = img.naturalHeight, k = W / img.clientWidth;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    svg.replaceChildren();
-    const hits = RedPen.boxesFor(findings, words);
+    svg.replaceChildren(); svg.classList.remove("still");
+    // same numbering as the text view: reading order, overlapping findings dropped
+    const hits = RedPen.boxesFor(RedPen.segments(text, findings).numbered, words);
     hits.forEach((h, i) => {
       h.boxes.forEach((b, j) => {
         const d = h.finding.kind === "link" ? RedPen.underlinePath(b, i * 7 + j + 1) : RedPen.loopPath(b, i * 7 + j + 1);
@@ -114,7 +134,8 @@ function inkScreenshot(findings, words) {
         p.style.animationDelay = `${(i * 0.32 + j * 0.12).toFixed(2)}s`;
       });
       const last = h.boxes[h.boxes.length - 1];
-      const t = SVG("text", { x: (last.x1 + 8 * k).toFixed(0), y: (last.y0 + 2 * k).toFixed(0), "font-size": (17 * k).toFixed(0), class: "num" });
+      const t = SVG("text", { x: (last.x1 + 1 * k).toFixed(0), y: (last.y0 + 3 * k).toFixed(0), "font-size": (14 * k).toFixed(0),
+                              class: "num", "stroke-width": (3 * k).toFixed(1) });
       t.textContent = String(i + 1); t.style.animationDelay = `${(i * 0.32 + 0.25).toFixed(2)}s`;
       svg.append(t);
     });
@@ -123,11 +144,12 @@ function inkScreenshot(findings, words) {
   return img.complete && img.naturalWidth ? draw() : new Promise(ok => img.onload = () => ok(draw()));
 }
 
-async function render(text, { verdict: v, analysis: a }, isExample, words) {
+async function render(text, { verdict: v, analysis: a }, isExample, words, again) {
   $("exampleNote").hidden = !isExample;
   let numbered;
   if (words) {
-    numbered = await inkScreenshot(a.findings, words);
+    numbered = await inkScreenshot(text, a.findings, words);
+    if (again) $("ink").classList.add("still");
     $("readBox").hidden = false; $("readText").textContent = text;
   } else {
     const { segments, numbered: nb } = RedPen.segments(text, a.findings);
@@ -141,7 +163,8 @@ async function render(text, { verdict: v, analysis: a }, isExample, words) {
   $("stamp").hidden = false; $("stamp").className = "stamp " + v.risk; $("stamp").textContent = STAMP[v.risk];
   $("stamp").style.animation = "none"; void $("stamp").offsetWidth; $("stamp").style.animation = "";
   $("summary").textContent = HEAD[v.risk];
-  $("why").textContent = v.summary;
+  // models like to open by repeating the verdict ("This is a scam."); the headline already says it
+  $("why").textContent = v.summary.replace(/^(this (message )?(is|looks like|appears to be) (almost certainly |very likely |likely |probably |definitely )?(a scam|safe|suspicious|fine|legitimate)[^.!]*[.!]\s*)/i, "") || v.summary;
   $("type").textContent = v.scam_type && !/^(none|unknown)/i.test(v.scam_type) ? "Looks like: " + v.scam_type : "";
   const sc = a.script;
   $("script").hidden = !(sc && v.risk !== "safe" && sc.strength >= 2);
@@ -152,7 +175,7 @@ async function render(text, { verdict: v, analysis: a }, isExample, words) {
   const notes = numbered.map((f, i) => {
     const li = el("li"); li.append(el("span", null, String(i + 1)));
     const body = el("div");
-    if (seen.has(f.kind) && f.kind !== "link") { body.append(el("q", null, f.text), " More of the same script."); li.append(body); return li; }
+    if (seen.has(f.kind) && f.kind !== "link") { body.append(el("q", null, f.text), " Same trick again."); li.append(body); return li; }
     seen.add(f.kind);
     body.append(el("q", null, f.text), " " + f.why.replace(/^Suspicious link: it /, "This link ") + ".");
     if (f.kind === "link" && !isExample) {
@@ -163,6 +186,7 @@ async function render(text, { verdict: v, analysis: a }, isExample, words) {
   });
   $("flags").replaceChildren(...notes);
   if (!notes.length) $("flags").replaceChildren(el("li", "none", "No red-flag words or risky links found."));
+  $("todoHead").textContent = v.risk === "safe" ? "To stay safe anyway" : "Do this instead";
   $("todo").replaceChildren(...v.what_to_do.map(t => el("li", null, t)));
   $("reply").textContent = v.safe_reply;
   $("alert").textContent = v.family_alert;
