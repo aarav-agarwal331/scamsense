@@ -255,3 +255,17 @@ def test_empty_or_bot_wall_page_is_unseen(status, html):
 def test_metadata_address_hidden_in_ipv4_mapped_ipv6_is_named():
     with pytest.raises(xr.Blocked, match="metadata"):
         xr.check_ip(ipaddress.ip_address("::ffff:a9fe:a9fe"))
+
+
+def test_toll_brand_links_and_shared_hosting_are_caught_by_the_inspector():
+    from app.analyzers import inspect_url
+    assert inspect_url("https://ezpass.com.pay-toll.us") and inspect_url("https://e-zpass-ny.com/pay")
+    assert inspect_url("https://www.e-zpassny.com/") == [] and inspect_url("https://lh3.googleusercontent.com/abc") == []
+    assert "hosting service" in inspect_url("https://amazon-verify.s3.amazonaws.com/signin.html")[0]
+
+
+def test_brand_sign_in_page_on_shared_hosting_is_impersonation():
+    html = "<title>Amazon Sign-In</title><form method=post><input name=email><input type=password name=p></form>"
+    r = run("https://amazon-verify.s3.amazonaws.com/signin.html", {"amazon-verify.s3.amazonaws.com": (200, None, html)},
+            {"amazon-verify.s3.amazonaws.com": "93.184.216.34"})
+    assert r["final"]["impersonates"] == "Amazon" and r["verdict"] == "dangerous"

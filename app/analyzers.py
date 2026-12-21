@@ -5,20 +5,30 @@ from dataclasses import dataclass, asdict
 from urllib.parse import urlsplit
 
 BRANDS = {  # brand -> its real registrable domains (the first is the one we name)
-    "paypal": ["paypal.com", "paypal.me", "paypalobjects.com"], "amazon": ["amazon.com", "amazon.co.uk", "amazon.ca", "amazon.de", "amazon.fr", "amazon.it", "amazon.es", "amazon.co.jp", "amazon.com.au", "amazon.in", "amazon.com.mx", "amazon.com.br", "amazon.nl", "amazon.se", "amazon.pl", "amazon.sg", "amazon.ae", "amazon.com.tr", "amazon.com.be", "amazonaws.com", "amazon.jobs", "a2z.com", "media-amazon.com"],
+    "paypal": ["paypal.com", "paypal.me", "paypalobjects.com"], "amazon": ["amazon.com", "amazon.co.uk", "amazon.ca", "amazon.de", "amazon.fr", "amazon.it", "amazon.es", "amazon.co.jp", "amazon.com.au", "amazon.in", "amazon.com.mx", "amazon.com.br", "amazon.nl", "amazon.se", "amazon.pl", "amazon.sg", "amazon.ae", "amazon.com.tr", "amazon.com.be", "amazon.jobs", "a2z.com", "media-amazon.com"],
     "apple": ["apple.com", "icloud.com", "apple.co", "mzstatic.com", "icloud-content.com"],
     "netflix": ["netflix.com", "netflix.net", "nflxext.com"], "usps": ["usps.com"], "ups": ["ups.com"], "fedex": ["fedex.com"],
     "irs": ["irs.gov"], "chase": ["chase.com", "jpmorganchase.com"], "wellsfargo": ["wellsfargo.com"],
     "bankofamerica": ["bankofamerica.com"],
     "microsoft": ["microsoft.com", "microsoftonline.com", "live.com", "office.com", "office365.com", "outlook.com", "msn.com",
-                  "bing.com", "windows.net", "azure.com", "sharepoint.com", "xbox.com", "skype.com", "msauth.net", "msftauth.net"],
-    "google": ["google.com", "googleusercontent.com", "gmail.com", "youtube.com", "gstatic.com", "googleapis.com", "google.co.uk",
+                  "bing.com", "azure.com", "xbox.com", "skype.com", "msauth.net", "msftauth.net"],
+    "google": ["google.com", "gmail.com", "youtube.com", "gstatic.com", "google.co.uk",
                "google.ca", "google.de", "google.com.au", "goo.gl", "g.co"],
     "coinbase": ["coinbase.com"], "venmo": ["venmo.com"],
     "zelle": ["zellepay.com", "zelle.com"], "instagram": ["instagram.com", "cdninstagram.com"], "roblox": ["roblox.com", "rbxcdn.com"],
+    "ezpass": ["e-zpassny.com", "ezpassnj.com", "e-zpassiag.com", "ezpassmd.com", "ezpassva.com", "ezpassde.com", "paturnpike.com",
+               "ezpassmaineturnpike.com", "ezpassih.com", "ezpassoh.com", "mass.gov"],
+    "sunpass": ["sunpass.com"], "fastrak": ["bayareafastrak.org", "thetollroads.com"], "royalmail": ["royalmail.com"],
+    "dhl": ["dhl.com", "dhl.de"], "epicgames": ["epicgames.com"],
     "steam": ["steampowered.com", "steamcommunity.com", "steamstatic.com"], "discord": ["discord.com", "discord.gg", "discordapp.com", "discord.media"],
 }
-ALIASES = {"icloud": "apple", "appleid": "apple", "gmail": "google", "youtube": "google", "outlook": "microsoft",
+# Anyone can publish a page on these, so being on one says nothing about who made it.
+SHARED_HOSTS = {"amazonaws.com", "cloudfront.net", "googleapis.com", "googleusercontent.com", "appspot.com", "web.app", "firebaseapp.com",
+                "windows.net", "azurewebsites.net", "sharepoint.com", "github.io", "netlify.app", "vercel.app", "pages.dev", "workers.dev",
+                "r2.dev", "herokuapp.com", "glitch.me", "repl.co", "replit.app", "blogspot.com", "weebly.com", "wixsite.com",
+                "000webhostapp.com", "ngrok.io", "ngrok-free.app", "duckdns.org", "godaddysites.com", "square.site", "webflow.io",
+                "framer.app", "carrd.co", "notion.site", "forms.gle", "typeform.com", "jotform.com"}
+ALIASES = {"e-zpass": "ezpass", "zpass": "ezpass", "icloud": "apple", "appleid": "apple", "gmail": "google", "youtube": "google", "outlook": "microsoft",
            "hotmail": "microsoft", "office365": "microsoft", "steamcommunity": "steam", "bofa": "bankofamerica"}
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "rb.gy", "is.gd", "cutt.ly", "ow.ly", "shorturl.at", "tiny.cc", "s.id"}
 RISKY_TLDS = {"top", "xyz", "icu", "click", "live", "info", "shop", "buzz", "cyou", "rest", "mom", "sbs", "lol", "support", "online",
@@ -155,6 +165,10 @@ def inspect_url(raw: str) -> list[str]:
     except ValueError:
         pass
     reg = _registrable(host)
+    shared = reg in SHARED_HOSTS
+    if shared:   # judge the part someone chose (amazon-verify.s3.amazonaws.com -> "amazon-verify.s3")
+        host = host[: -len(reg)].rstrip(".") or host
+        reg = host.split(".")[0] + "." + reg
     name = reg.split(".")[0]
     tld = reg.rsplit(".", 1)[-1]
     if reg in SHORTENERS:
@@ -165,12 +179,13 @@ def inspect_url(raw: str) -> list[str]:
         warns.append("contains '@', which can hide the real destination")
     tokens = set(re.split(r"[.\-]", host))
     squashed = re.sub(r"[^a-z]", "", host)
-    official = any(reg in real for real in BRANDS.values())
+    official = not shared and any(reg in real for real in BRANDS.values())
     for brand, real in BRANDS.items():
         if official:
             break
         if brand in tokens or (len(brand) >= 5 and brand in squashed) or any(a in squashed for a, b in ALIASES.items() if b == brand):
-            warns.append(f"mentions '{brand}' but isn't {real[0]}")
+            warns.append(f"mentions '{brand}' but is on {_registrable(parts.hostname)}, a hosting service anyone can use" if shared
+                         else f"mentions '{brand}' but isn't {real[0] if len(real) <= 3 else 'one of its real websites'}")
             break
         if len(brand) >= 5 and any(_looks_like(part, brand) for part in [name, *name.split("-")]):
             warns.append(f"looks like a misspelling of {real[0]}")

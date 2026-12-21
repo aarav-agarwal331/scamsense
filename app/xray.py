@@ -28,8 +28,7 @@ NICE = {"paypal": "PayPal", "usps": "USPS", "ups": "UPS", "fedex": "FedEx", "irs
         "royalmail": "Royal Mail", "icloud": "iCloud"}
 BRAND_NAMES = {**{b: b for b in BRANDS}, "e-zpass": "ezpass", "ezpass": "ezpass", "sunpass": "sunpass", "fastrak": "fastrak",
                "wells fargo": "wellsfargo", "bank of america": "bankofamerica", "apple id": "apple", "royal mail": "royalmail"}
-REAL_DOMAINS = {**BRANDS, "ezpass": ["e-zpassny.com", "ezpassnj.com", "e-zpassiag.com"], "sunpass": ["sunpass.com"],
-                "fastrak": ["bayareafastrak.org", "thetollroads.com"], "royalmail": ["royalmail.com"]}
+REAL_DOMAINS = BRANDS            # one brand table, shared with the text analyzer
 
 
 class Blocked(Exception):

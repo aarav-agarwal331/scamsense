@@ -186,6 +186,14 @@ async function render(text, { verdict: v, analysis: a }, isExample, words, again
     }
     li.append(body); return li;
   });
+  // links with no warning still get an X-ray: a clean-looking address can redirect anywhere
+  const flagged = new Set(numbered.filter(f => f.kind === "link").map(f => f.text));
+  for (const u of (a.links || []).map(l => l.url).filter(u => !flagged.has(u))) {
+    if (isExample) break;
+    const li = el("li", "none"), b = el("button", "linkish xbtn", "X-ray where it goes"); b.type = "button";
+    b.onclick = () => window.ScamSense.xray(u);
+    li.append(el("q", null, u), " We found nothing wrong with this address itself. ", b); notes.push(li);
+  }
   $("flags").replaceChildren(...notes);
   if (!notes.length) $("flags").replaceChildren(el("li", "none", "No red-flag words or risky links found."));
   $("todoHead").textContent = v.risk === "safe" ? "To stay safe anyway" : "Do this instead";
