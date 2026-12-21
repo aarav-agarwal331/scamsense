@@ -293,7 +293,8 @@ def xray(url: str, transport=None, resolver=socket.getaddrinfo, age_fetch=None) 
             continue
         if status >= 400:
             hop.end = "unseen"
-            hop.note = f"the site refused to show us the page ({status}); some scam kits hide from bots, so this proves nothing"
+            hop.note = (f"the page isn't there ({status}); scam pages are often taken down fast, so this proves nothing" if status in (404, 410)
+                        else f"the site refused to show us the page ({status}); some scam kits hide from bots, so this proves nothing")
             break
         if ctype and not any(x in ctype for x in ("html", "text/", "json", "xml")):
             hop.end, hop.note = "download", f"it downloads a file ({ctype}) instead of opening a page"
@@ -307,6 +308,13 @@ def xray(url: str, transport=None, resolver=socket.getaddrinfo, age_fetch=None) 
             page.feed(body)
         except Exception:
             pass
+        bot_wall = re.search(r"browser is (out of date|outdated|not supported)|something went wrong|enable javascript|"
+                             r"just a moment|access denied|are you a robot|verify you are human|attention required", page.title + " " + page.headline, re.I)
+        if bot_wall and not (page.password or page.card):
+            hop.end = "unseen"
+            hop.note = "the site showed us a bot check or an error page instead of the real page, so we couldn't see what a person would"
+            page = None
+            break
         if status in (202, 204) or (not page.refresh and not page.js_targets and not page.forms
                                     and not page.title.strip() and len(" ".join(page.text)) < 40):
             hop.end = "unseen"
@@ -330,7 +338,7 @@ def _plain_error(e: Exception) -> str:
     if "wrong version" in s or "record layer" in s or "packet length" in s:
         return "doesn't speak secure https on that port"
     if "certificate" in s or "ssl" in s:
-        return "its security certificate is broken or fake"
+        return "we couldn't verify its security certificate (it may be misconfigured, or fake)"
     if "timed out" in s or isinstance(e, httpx.TimeoutException):
         return "didn't answer in time"
     return "couldn't be reached"

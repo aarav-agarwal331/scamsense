@@ -269,3 +269,10 @@ def test_brand_sign_in_page_on_shared_hosting_is_impersonation():
     r = run("https://amazon-verify.s3.amazonaws.com/signin.html", {"amazon-verify.s3.amazonaws.com": (200, None, html)},
             {"amazon-verify.s3.amazonaws.com": "93.184.216.34"})
     assert r["final"]["impersonates"] == "Amazon" and r["verdict"] == "dangerous"
+
+
+@pytest.mark.parametrize("title", ["Browser is Outdated", "Something went wrong", "Just a moment..."])
+def test_bot_check_pages_are_unseen(title):
+    r = run("https://bank.example/", {"bank.example": (200, None, f"<title>{title}</title><p>Please update your browser to continue.</p>")},
+            {"bank.example": "93.184.216.34"})
+    assert r["verdict"] == "unseen"
