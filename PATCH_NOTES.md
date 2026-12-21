@@ -122,7 +122,7 @@ Quick replies are now **shuffled and unmarked** (six per script, two of them saf
 - A local verdict with thinking takes about 10–40 s on a laptop (the third judge averaged 36 s). The rule-based red pen shows up instantly while you wait.
 - With no model connected, the rules only know the scripts they were written for. New wording ("lend me ur steam acc", a romance opener) gets **NO SIGNS**, not SCAM, which is why the page says *no signs we know of* rather than *safe*.
 - Sparring's give-away rules are English-only patterns. On 70 replies written blind by a separate agent they missed 12 of 35 give-aways on the first run (none of the innocent replies lost). Those 12 are fixed now, but expect new wordings to slip through the same way. A give-away worded in a way they don't know, which the model also misses, ends as *outlasted*.
-- The local model leans "suspicious": it flags 6–7 of the reviewer's 17 real messages (all *suspicious*, none *scam*; see the README). We'd rather it said *check another way* than *safe* about a scam, but it's a cost.
+- The local model leans "suspicious": it flags 5–7 of the reviewer's 17 real messages (all *suspicious*, none *scam*; see the README). We'd rather it said *check another way* than *safe* about a scam, but it's a cost.
 - OCR can misread stylised fonts or dark-mode screenshots with low contrast. Use *Fix a word and check again*.
 - Link X-ray sees what a no-cookie, no-JavaScript visitor sees. Some scam kits show a harmless page to bots like it.
 - Rate limits are kept in memory per server instance.
