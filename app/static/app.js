@@ -53,13 +53,23 @@ let ticket = 0;
 async function checkBoth(text, words) {
   const mine = ++ticket;
   const full = postCheck(text);
+  let quick = null;
   if (window.ScamSenseModel !== "rules") {
     try {
-      const quick = await postCheck(text, true);
+      quick = await postCheck(text, true);
       if (mine === ticket) { await render(text, quick, false, words); $("provider").textContent = "Red pen from our rule checks. The AI is double-checking the verdict…"; $("notes").classList.add("pending"); }
     } catch {}
   }
-  const body = await full;
+  let body;
+  try { body = await full; }
+  catch (e) {
+    if (!quick) throw e;
+    if (mine !== ticket) return;
+    $("notes").classList.remove("pending");     // keep the rule check and say plainly that the AI didn't answer
+    await render(text, quick, false, words, true);
+    $("provider").textContent = "The AI check didn't answer this time, so this is our rule check alone. It can miss new wording: when in doubt, check another way.";
+    return;
+  }
   if (mine !== ticket) return;
   $("notes").classList.remove("pending");
   await render(text, body, false, words, true);

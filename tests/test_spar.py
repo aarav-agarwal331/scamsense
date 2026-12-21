@@ -14,9 +14,12 @@ class FakeModel:
         self.calls = 0
 
     def structured(self, system, user, schema, **kw):
-        self.calls += 1
         if self.fail:
             raise TimeoutError("model down")
+        if schema is spar.ReplyRead:                      # the referee question: did the reply give it away?
+            self.reads = getattr(self, "reads", 0) + 1
+            return schema(what_they_did="x", gave_away=self.move == "fell_for_it")
+        self.calls += 1
         assert ".example" in system and "555" in system          # the safety rules are always sent
         return schema(player_move=self.move, message=self.message, tactics=self.tactics)
 
@@ -109,7 +112,7 @@ def test_clear_replies_end_the_game_without_asking_the_model():
     h = [{"who": "scammer", "text": "hi grandma"}, {"who": "you", "text": "I'll call you on your old number first"}]
     assert spar.turn("grandkid", h, provider=m)["over"] == "won" and m.calls == 0
     h[-1]["text"] = "ok I'll buy the gift cards"
-    lost = spar.turn("grandkid", h, provider=m)
+    lost = spar.turn("grandkid", h, provider=FakeModel(move="fell_for_it"))
     assert lost["over"] == "lost" and "Thank you grandma" in lost["message"]
 
 
@@ -236,3 +239,16 @@ def test_second_blind_reply_set():
     rows = [json.loads(l) for l in (Path(__file__).parent.parent / "eval" / "replies_blind2.jsonl").read_text().splitlines()]
     wrong = [r["text"] for r in rows if spar.gave_away(r["text"], bool(spar.LOGIN_ASK.search(r["scammer"]))) != r["gave_away"]]
     assert len(rows) == 60 and not wrong, wrong
+
+
+def test_keywords_alone_cant_end_the_game_when_the_model_is_there():
+    """Ninth judge: "I'm going to send this whole conversation to my bank's fraud department" lost on a keyword.
+    With a model, it reads what the reply means; the rules alone decide only on a typed code, card or password."""
+    h = [{"who": "scammer", "text": "please buy the gift cards and send me the codes"},
+         {"who": "you", "text": "I'm going to send this whole conversation to my bank's fraud department"}]
+    t = spar.turn("grandkid", h, provider=FakeModel(move="stalling"))
+    assert t["over"] is None
+    h[-1]["text"] = "ok the codes are 4821 7733 0912"
+    assert spar.turn("grandkid", h, provider=FakeModel(move="stalling"))["over"] == "lost"
+    h[-1]["text"] = "Okie dokie, purchasing them as we speak"
+    assert spar.turn("grandkid", h, provider=FakeModel(move="fell_for_it"))["over"] == "lost"

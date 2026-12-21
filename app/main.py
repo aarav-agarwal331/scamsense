@@ -114,9 +114,8 @@ def decide(text, a, model):
     v = v.model_copy(update={"scam_type": _readable(v.scam_type)})
     kinds = {f["kind"] for f in a["findings"]}
     # an expiry or a company name is part of every real code text; anything else the rules found isn't
-    if v.risk != "safe" and rules.risk == "safe" and kinds <= {"urgency", "impersonation"} and all(l["url"].isupper() for l in a["links"]) \
-            and _real_alert(text):
-        v, used = rules, used + " (overruled: a standard real code or card alert)"
+    if v.risk != "safe" and rules.risk == "safe" and _ordinary(text, kinds, a["links"]):
+        v, used = rules, used + " (overruled: an everyday message pattern with nothing asked of you)"
     return _person_first(_enough_steps(_within_one_level(v, rules, kinds), rules), a), used
 
 
@@ -158,6 +157,24 @@ REAL_ALERT = [re.compile(r"\b\d{4,8}\b", re.I), re.compile(r"\b(code|otp|passcod
               re.compile(r"\b(never|don'?t|do not) share\b|\bdidn'?t request\b|\bexpires? in\b", re.I)]
 CARD_ALERT = re.compile(r"\b(call|contact us at) the number on the back of your (debit |credit )?card\b|\bin (the|our) official app\b", re.I)
 PHONE = re.compile(r"\+?1?[-. (]*\d{3}[-. )]*\d{3}[-. ]\d{4}")
+
+
+OPT_OUT = re.compile(r"\breply (stop|end|cancel)\b|\btext stop\b|\bstop to (opt|unsub|end|cancel)", re.I)
+NEW_NUMBER = re.compile(r"\b(new (number|phone|#)|changed my number|got a new phone)\b", re.I)
+ASKS = re.compile(r"\$|\d{4,}|\b(send|venmo|zelle|cash ?app|paypal|wire|money|card|cards|code|help me|trouble|emergency|urgent|hospital|jail|bail|"
+                  r"don'?t tell|secret|password|login|click|link|bitcoin|crypto|invest)\b", re.I)
+
+
+def _ordinary(text, kinds, links):
+    """Templates real people and companies send every day, where a jumpy model says 'suspicious':
+    a code text, a card alert, a marketing text with only a STOP opt-out, a friend's 'new number, save it'."""
+    if PHONE.search(text) and not OPT_OUT.search(text):
+        return False
+    if kinds <= {"urgency", "impersonation"} and all(l["url"].isupper() for l in links) and _real_alert(text):
+        return True
+    if not links and not kinds and OPT_OUT.search(text) and not re.search(r"\$|\bcode\b|\bverify\b|\bconfirm\b", text, re.I):
+        return True
+    return kinds <= {"family"} and not links and NEW_NUMBER.search(text) is not None and not ASKS.search(text)
 
 
 def _real_alert(text):

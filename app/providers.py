@@ -27,7 +27,7 @@ class ClaudeProvider:
 
     def __init__(self):
         import anthropic
-        self.client = anthropic.Anthropic(timeout=40.0, max_retries=1)   # a verdict should never hang the page
+        self.client = anthropic.Anthropic(timeout=25.0, max_retries=0)   # under the hosting limit (30 s); the page falls back to the rules
         self.model = os.getenv("SCAMSENSE_MODEL", "claude-opus-5-5")
 
     def structured(self, system: str, user: str, schema, temperature: float = 0.1, **_):

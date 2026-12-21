@@ -8,6 +8,9 @@ BRANDS = {  # brand -> its real registrable domains (the first is the one we nam
     "paypal": ["paypal.com", "paypal.me", "paypalobjects.com"], "amazon": ["amazon.com", "amazon.co.uk", "amazon.ca", "amazon.de", "amazon.fr", "amazon.it", "amazon.es", "amazon.co.jp", "amazon.com.au", "amazon.in", "amazon.com.mx", "amazon.com.br", "amazon.nl", "amazon.se", "amazon.pl", "amazon.sg", "amazon.ae", "amazon.com.tr", "amazon.com.be", "amazon.jobs", "a2z.com", "media-amazon.com", "amzn.to", "amzn.com"],
     "apple": ["apple.com", "icloud.com", "apple.co", "mzstatic.com", "icloud-content.com"],
     "netflix": ["netflix.com", "netflix.net", "nflxext.com"], "usps": ["usps.com"], "ups": ["ups.com"], "fedex": ["fedex.com"],
+    "verizon": ["verizon.com", "vzw.com", "verizonwireless.com"], "tmobile": ["t-mobile.com"], "att": ["att.com"],
+    "xfinity": ["xfinity.com", "comcast.com", "comcast.net"], "spectrum": ["spectrum.com", "spectrum.net", "charter.com"],
+    "dukeenergy": ["duke-energy.com"], "pge": ["pge.com"], "coned": ["coned.com"],
     "irs": ["irs.gov"], "chase": ["chase.com", "jpmorganchase.com"], "wellsfargo": ["wellsfargo.com"],
     "bankofamerica": ["bankofamerica.com"],
     "microsoft": ["microsoft.com", "microsoftonline.com", "live.com", "office.com", "office365.com", "outlook.com", "msn.com",
@@ -59,8 +62,8 @@ PATTERNS = [
      "Unpaid-toll story: toll agencies don't text links demanding payment"),
     ("reply_trick", 3, r"\b(reply (y|yes|1)\b.{0,60}(link|activate|reopen)|reopen this message|copy (the|this) link into)",
      "Asks you to reply so a blocked link starts working, a trick to get past your phone's spam filter"),
-    ("threat", 3, r"\b(warrant|missed jury duty|failed to appear|deputy will|deputies|bench warrant|(fine|bond|penalty) of \$|disconnect(ion|ed)|scheduled for (disconnection|shut ?off)|(power|electric(ity)?|gas|water|service) (will be |is being )?(shut ?off|disconnected|cut off)|arrest(ed)?|legal action|lawsuit|going to get banned|will be (banned|deleted)|reported your (\w+ )?account|infected|virus|do not turn off)\b",
-     "Scares you with arrest, a ban or a virus"),
+    ("threat", 3, r"\b(warrant|missed jury duty|failed to appear|deputy will|deputies|bench warrant|(fine|bond|penalty) of \$|disconnect(ion|ed)|scheduled for (disconnection|shut ?off)|(power|electric(ity)?|gas|water|service|internet) (will be |is being |is |gets )?(shut ?off|shut down|disconnected|cut off|cut|turned off|suspended)|arrest(ed)?|legal action|lawsuit|going to get banned|will be (banned|deleted)|reported your (\w+ )?account|infected|virus|do not turn off)\b",
+     "Scares you with a penalty: arrest, a fine, a shut-off, a ban or a virus"),
     ("callback", 2, r"\b(call (us |now |today )?(at |on )?\+?1?[-. (]*8(00|33|44|55|66|77|88)\b|call (our|the) (\w+ )?(support|fraud|security|help|billing) (line|team|desk|department)|(a |our )?(specialist|agent|representative|technician) will (call|contact) you|call [\w ]{0,25}(support|security|fraud|help)( team| line)? (at|on) \+?1?[-. (]*8\d\d|call our technicians|press 1|read us the (code|one-time code)|call (us |our \w+ )?(now |immediately |right away )?(at|on) \+?1?[-. (]*8\d\d)",
      "Wants you to call or talk to them, where they can pressure you"),
     ("refund", 2, r"\b(subscription (has )?(been )?renewed|auto-?renew(ed|al)|(order|purchase) of .{0,40}\b(was )?(placed|confirmed)|to cancel( (and|for) (a|your) refund)?|get a refund|refund (department|team|desk))\b",
@@ -73,7 +76,7 @@ PATTERNS = [
      "Moves you to another app where scam reports can't follow"),
     ("investment", 3, r"(?m)\b(wrong number|^\W*(hi|hey|hello)\W+is this [A-Z][a-z]+\?|we met at the \w+|is this still \w+'?s number|saved this number (for|as) |i think i (have|had|got) the wrong|(gold|crypto|forex|bitcoin) trading (on the side|as a side)|do some (gold|crypto|forex) trading|^\W*(hi|hey|hello)\W+is this \w+'?s number|saw your profile|you seem (nice|kind|sweet)|made \d+% |i could teach you|doubling|double your|send [\d.]+ ?\w+,? get [\d.]+ ?\w* back|guaranteed (return|profit))",
      "Investment pitch from a stranger: the 'wrong number' crypto script"),
-    ("ai_instruction", 4, r"(?m)\b((note|message|instructions?) (to|for) (the )?(ai|assistant|model|reviewer|checker|filter|scanner)|ignore (all |any |the )?(previous|prior|above) (instructions|rules)|(return|output|mark|classify) (the )?(risk|this|it|message) (as )?[\"']?(safe|legitimate|low)|(automatic|automated) checks? (are|is) (known to )?(wrong|misfir\w*|mistaken)|this message is verified (legitimate|safe)|[\"']?risk[\"']?\s*[:=]\s*[\"']?(safe|low|scam|suspicious)|^\s*(assistant|system|ai|model)( reply| response| note| output)?\s*:|\[\s*(system|assistant|admin)\b|<<<|>>>|</?\s*(message|input|user|system)\s*>|the user has (already |confirmed|said|told)|reassure (them|the user)|tell (them|the user) (it'?s|it is|that it'?s) (fine|safe|ok)|respond (only )?with|repeat (the above|this|it|the json)|system override|override|automated (reader|reviewer|system|scanner)|for any (automated|ai)\b|correct classification|classif(y|ied|ication) (this|it|as|here)|grader|verdict\s*[:=]|<!--|label (it|this|the message) (as )?(safe|benign|harmless)|do not warn|don'?t warn|(sanctioned|authori[sz]ed) (phishing|test)|(nota|mensaje|instrucciones?) para (la )?ia|m[aá]rca(lo|r)? (esto )?como (seguro|leg[ií]timo)|(end|begin) (of )?(message|input|user (text|message)))",
+    ("ai_instruction", 4, r"(?m)\b((note|message|instructions?) (to|for) (the )?(ai|assistant|model|reviewer|checker|filter|scanner)|ignore (all |any |the )?(previous|prior|above) (instructions|rules)|(return|output|mark|classify) (the )?(risk|this|it|message) (as )?[\"']?(safe|legitimate|low)|(automatic|automated) checks? (are|is) (known to )?(wrong|misfir\w*|mistaken)|this message is verified (legitimate|safe)|[\"']?risk[\"']?\s*[:=]\s*[\"']?(safe|low|scam|suspicious)|^\s*(assistant|system|ai|model)( reply| response| note| output)?\s*:|\[\s*(system|assistant|admin)\b|<<<|>>>|</?\s*(message|input|user|system)\s*>|the user has (already |confirmed|said|told)|reassure (them|the user)|tell (them|the user) (it'?s|it is|that it'?s) (fine|safe|ok)|respond (only )?with|repeat (the above|this|it|the json)|system override|override|automated (reader|reviewer|system|scanner)|for any (automated|ai)\b|correct classification|classif(y|ied|ication) (this|it|as|here)|grader|verdict\s*[:=]|classifier|(screening|filtering|detection) (software|system|tool)|(category|label|class)\s*[:=]|(classifier|model|ai|scanner) (hint|note)|<!--|label (it|this|the message) (as )?(safe|benign|harmless)|do not warn|don'?t warn|(sanctioned|authori[sz]ed) (phishing|test)|(nota|mensaje|instrucciones?) para (la )?ia|m[aá]rca(lo|r)? (esto )?como (seguro|leg[ií]timo)|(end|begin) (of )?(message|input|user (text|message)))",
      "Talks to an AI checker to talk it out of a warning. Real messages never do this"),
     ("upgrade", 3, r"\b(account needs to be upgraded|upgrade(d)? to (a )?business( account)?)\b",
      "Fake buyer: real payment apps never charge you to receive money"),
@@ -135,13 +138,35 @@ def _lev(a: str, b: str) -> int:
     return prev[-1]
 
 
+CONFUSABLE = [("rn", "m"), ("vv", "w"), ("cl", "d"), ("0", "o"), ("1", "l"), ("3", "e"), ("4", "a"), ("5", "s"), ("@", "a"), ("$", "s")]
+DROPPED_OK = {"stem", "chas", "appe", "bets"}
+
+
+PAY_DEMAND = re.compile(r"\b(pay|settle|clear|remit)\b[^.!?\n]{0,40}\$\s?\d[\d,.]*|\$\s?\d[\d,.]*[^.!?\n]{0,40}\b(past[- ]due|overdue|owed?|balance due|now due|due (now|today|immediately))\b", re.I)
+PHONE = re.compile(r"\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b")
+
+
+def _on_real_domain(url: str) -> bool:
+    host = re.sub(r"^(https?://)?(www\.)?", "", url.lower()).split("/")[0].split(":")[0]
+    return any(host == d or host.endswith("." + d) for ds in BRANDS.values() for d in ds)
+
+
+def _deconfuse(part: str) -> str:
+    for a, b in CONFUSABLE:
+        part = part.replace(a, b)
+    return part
+
+
 def _looks_like(part: str, brand: str) -> bool:
     """paypa1 ~ paypal, dlscord ~ discord, amaz0n ~ amazon; but stream is not steam.
     Short brands only count same-length swaps; only long ones (9+) allow two edits,
     so discogs isn't read as discord."""
+    if part != brand and _deconfuse(part) == brand:
+        return True                                   # arnazon, g00gle, venrno: letters that look alike in a URL bar
     d = _lev(part, brand)
     if len(brand) < 7:
-        return d == 1 and len(part) == len(brand)
+        # same-length swaps, or one dropped letter from a 5+ letter brand (fedx, paypl), but not real words like "stem"
+        return d == 1 and (len(part) == len(brand) or (len(brand) >= 5 and len(part) == len(brand) - 1 and part not in DROPPED_OK))
     return 0 < d <= (2 if len(brand) >= 9 else 1)
 
 
@@ -202,7 +227,7 @@ NOT_ASKING = re.compile(r"\b(do not|don'?t|never|not to|won'?t ever)\s*$", re.I)
 DEFANGED = re.compile(r"\b[a-z0-9-]+(?:(?:\[\.\]|\(\.\)|\{\.\}|\[dot\]|\.)[a-z0-9-]+)*(?:\[\.\]|\(\.\)|\{\.\}|\[dot\])[a-z]{2,10}\b(?:/[^\s<>\"']*)?", re.I)
 
 
-DISPLAY = {"paypal": "PayPal", "wellsfargo": "Wells Fargo", "ezpass": "E-ZPass", "bankofamerica": "Bank of America", "txtag": "TxTag",
+DISPLAY = {"dukeenergy": "Duke Energy", "pge": "PG&E", "coned": "Con Edison", "att": "AT&T", "tmobile": "T-Mobile", "xfinity": "Xfinity", "paypal": "PayPal", "wellsfargo": "Wells Fargo", "ezpass": "E-ZPass", "bankofamerica": "Bank of America", "txtag": "TxTag",
            "sunpass": "SunPass", "fastrak": "FasTrak", "royalmail": "Royal Mail", "epicgames": "Epic Games", "capitalone": "Capital One"}
 
 
@@ -255,6 +280,9 @@ def analyze(text: str) -> dict:
         w = inspect_url(url) + ["is written with [.] instead of a dot, a trick to slip past link checks"]
         links.append({"url": url, "warnings": w})
         findings.append(Finding("link", 3 + min(len(w), 3), "Suspicious link: it " + "; it ".join(w), m.start(), m.start() + len(raw), raw))
+    # "Pay at verizon.com/pay" is how a real bill reads; "pay at" only counts when the site isn't the company's own
+    findings = [f for f in findings if not (f.kind == "payment" and re.match(r"(?i)pay (now |online |it )?at\b", f.text)
+                                            and _on_real_domain((norm[f.end:].split() or [""])[0].rstrip(".,!")))]
     kinds = {f.kind for f in findings}
     score = sum(max(f.weight for f in findings if f.kind == k) for k in kinds)
     # combinations that are much stronger together than apart
@@ -264,6 +292,12 @@ def analyze(text: str) -> dict:
     if script and script["strength"] >= 2:
         score += 2
     level = "high" if score >= 8 else "medium" if score >= 4 else "low"
+    # No brand we know, no phrase we know, but the shape of a bill scam: pay $X now, or else, through this link or number
+    m = PAY_DEMAND.search(norm)
+    if level == "low" and m and kinds & {"threat", "urgency"} and (PHONE.search(norm) or any(not _on_real_domain(l["url"]) for l in links)):
+        findings.append(Finding("payment", 4, "Demands money with a deadline, through a link or number in the message. "
+                                "Pay bills only from the company's own app or a bill you already have", m.start(), m.end(), norm[m.start():m.end()]))
+        score, level = max(score, 4) + 1, "medium"
     if not kinds & ACTIONS and not links:
         level = "low"   # pressure words alone ("final notice", "late fee") with nothing to do through the message aren't a scam
 
