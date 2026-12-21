@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- Renders the sample "phone screenshots" in app/static/samples/ (made up messages, made up senders).
+     open with ?s=toll or ?s=robux, screenshot at 390x700 -->
+<html><head><meta charset="utf-8"><style>
+body{margin:0;width:390px;height:700px;font:17px/1.35 -apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;background:#fff;color:#000}
+.status{display:flex;justify-content:space-between;padding:14px 28px 6px;font-weight:600;font-size:16px}
+.head{text-align:center;padding:6px 0 12px;border-bottom:1px solid #e5e5ea;background:#f9f9f9}
+.av{width:52px;height:52px;border-radius:50%;background:#9aa0a6;margin:0 auto 4px;color:#fff;font-size:22px;line-height:52px}
+.name{font-size:13px;color:#333}
+.when{text-align:center;color:#8e8e93;font-size:12px;margin:16px 0 8px}
+.b{max-width:76%;margin:6px 14px;padding:9px 13px;border-radius:18px;background:#e9e9eb}
+.dm .head{background:#fff}.dm .b{background:#efefef}.dm .av{background:#5865f2}
+.note{color:#8e8e93;font-size:12px;text-align:center;margin:14px 30px}
+</style></head><body><div id="root"></div><script>
+const S={toll:{cls:"",av:"#",name:"+1 (346) 555-0182",when:"Text Message<br>Today 9:14 AM",bubbles:[
+"E-ZPass Final Notice: You have an unpaid toll balance of $4.35. To avoid a late fee of $50 and suspension of your license, pay within 12 hours:",
+"https://ezpass-tollservice.icu/pay",
+"(Reply Y, then reopen this message to activate the link)"],note:"The sender is not in your contact list."},
+robux:{cls:"dm",av:"R",name:"RBX_Rewards_Official",when:"Today 4:52 PM",bubbles:[
+"hey!! ur one of 50 players selected for the winter event 🎁",
+"claim 22,500 FREE Robux before it expires tonight at roblox-winter.live",
+"u have to log in with ur username and password so it can send to the right account. dont tell anyone or the code stops working"],note:""}};
+const s=S[new URLSearchParams(location.search).get("s")||"toll"];document.body.className=s.cls;
+document.getElementById("root").innerHTML=`<div class="status"><span>9:41</span><span>●●● ▮</span></div>
+<div class="head"><div class="av">${s.av}</div><div class="name">${s.name}</div></div><div class="when">${s.when}</div>
+${s.bubbles.map(b=>`<div class="b">${b}</div>`).join("")}<div class="note">${s.note}</div>`;
+</script></body></html>
