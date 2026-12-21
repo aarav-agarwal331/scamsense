@@ -142,6 +142,10 @@ async function render(text, { verdict: v, analysis: a }, isExample, words) {
   $("stamp").style.animation = "none"; void $("stamp").offsetWidth; $("stamp").style.animation = "";
   $("summary").textContent = HEAD[v.risk] + " " + v.summary.replace(/^This message has several signs of a scam\. /, "");
   $("type").textContent = v.scam_type && !/^(none|unknown)/i.test(v.scam_type) ? "Looks like: " + v.scam_type : "";
+  const sc = a.script;
+  $("script").hidden = !(sc && v.risk !== "safe" && sc.strength >= 2);
+  if (sc) { $("scriptName").textContent = sc.name; $("scriptWhy").textContent = sc.explain; }
+  $("type").hidden = !$("script").hidden;   // the script match says it better than the model's label
   // numbered notes match the red numbers on the message; link warnings get the full reason
   const seen = new Set();
   const notes = numbered.map((f, i) => {

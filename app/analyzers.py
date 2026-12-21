@@ -18,25 +18,65 @@ RISKY_TLDS = {"top", "xyz", "icu", "click", "live", "info", "shop", "buzz", "cyo
 TWO_PART_SUFFIXES = {"co.uk", "com.au", "co.in", "com.br", "co.jp"}
 
 PATTERNS = [
-    ("urgency", 2, r"\b(urgent|immediately|within \d+ ?(hours?|minutes?|hrs?)|act now|final notice|last chance|today only|expire[sd]?|suspend(ed)?|locked|deactivat\w+)\b",
+    ("urgency", 2, r"\b(urgent|immediately|asap|within \d+ ?(hours?|minutes?|hrs?)|act now|final notice|last chance|today only|by tonight|for the next hour|expire[sd]?|expires? tonight|suspend(ed)?|locked|deactivat\w+)\b",
      "Pressure to act fast so you don't stop and think"),
-    ("payment", 3, r"\b(gift ?cards?|itunes card|google play card|steam card|bitcoin|crypto|usdt|wire transfer|western union|moneygram|zelle|cash ?app|venmo)\b",
+    ("payment", 3, r"\b(gift ?cards?|itunes card|google play card|steam card|bitcoin|btc|crypto|usdt|wire transfer|western union|moneygram|zelle|cash ?app|venmo)\b",
      "Asks for a payment method that's hard to get back"),
-    ("secrets", 3, r"\b(verification code|one[- ]time (pass)?code|otp|pin|password|social security|ssn|login details|security code|2fa code)\b",
+    ("secrets", 3, r"\b(verification code|one[- ]time (pass)?code|otp|pin|password|social security number|ssn|login details|security code|2fa code|username (and|\+|&) password|(enter|type) your \w+ login|verify your (account|identity))\b",
      "Asks for a code, password or personal number"),
-    ("prize", 2, r"\b(you('ve| have)? won|winner|claim your (prize|reward)|free (iphone|gift|money)|lottery|sweepstakes|selected)\b",
-     "Prize or reward you didn't enter for"),
-    ("impersonation", 1, r"\b(irs|social security administration|police|sheriff|usps|fedex|ups|amazon|paypal|apple support|microsoft support|bank|tech support|customer service)\b",
+    ("prize", 2, r"\b(you('ve| have)? won|winner|claim (your|it)|free (iphone|gift|money|robux|v-?bucks|nitro|skins?)|(robux|v-?bucks) generator|giveaway|giving away|lottery|sweepstakes|selected)\b",
+     "Prize or freebie you didn't enter for"),
+    ("impersonation", 1, r"\b(irs|social security administration|police|sheriff|usps|fedex|ups|royal mail|e-?zpass|sunpass|fastrak|amazon|paypal|apple id|apple support|microsoft support|wells fargo|chase alert|bank|tech support|customer service|fraud department|steam admin)\b",
      "Claims to be an official organisation or company"),
-    ("family", 2, r"\b(hi (mom|dad|grandma|grandpa)|new (phone|number)|it'?s me|don'?t tell (mom|dad|anyone)|i'?m in (trouble|jail)|bail)\b",
+    ("family", 2, r"\b(hi (mom|dad|grandma|grandpa)|(this is )?my new (phone|number)|new number|it'?s me|don'?t tell (mom|dad|grandma|grandpa)|i'?m in (trouble|jail)|bail|using a friends? phone|lost (my|mine))\b",
      "Classic 'family member in trouble' / new-number script"),
-    ("secrecy", 2, r"\b(keep (this|it) (a )?secret|don'?t tell|confidential|do not share this)\b",
+    ("secrecy", 2, r"\b(keep (this|it) (a )?secret|don'?t tell( anyone)?|confidential|do not share this|don'?t call this number)\b",
      "Asks you to keep it secret"),
-    ("delivery", 1, r"\b(package|parcel|delivery|shipment)\b.{0,40}\b(failed|held|on hold|unable|redeliver|address)\b",
+    ("delivery", 1, r"\b(package|parcel|delivery|shipment)\b.{0,40}\b(failed|held|on hold|unable|couldn'?t be delivered|redeliver|address)\b",
      "Failed-delivery story, a very common text scam"),
-    ("job", 2, r"\b(work from home|earn \$?\d+.{0,12}(per|a) (day|hour)|easy money|part[- ]time job|recruit(ing|er))\b",
+    ("fee", 2, r"\b(redelivery fee|customs (charge|fee)|small (customs )?(fee|charge)|late fee|pay the \$\d+(\.\d\d)? \w+ fee)\b",
+     "A small fee to get you to type in your card details"),
+    ("toll", 3, r"\b((unpaid|outstanding) (toll|tolls|toll balance|toll invoice)|toll (balance|invoice|notice)|(license|registration) (suspension|will be (suspended|flagged))|suspension of your (driver'?s )?licen[cs]e)\b",
+     "Unpaid-toll story: toll agencies don't text links demanding payment"),
+    ("reply_trick", 3, r"\b(reply (y|yes|1)\b.{0,60}(link|activate|reopen)|reopen this message|copy (the|this) link into)",
+     "Asks you to reply so a blocked link starts working, a trick to get past your phone's spam filter"),
+    ("threat", 3, r"\b(warrant|arrest(ed)?|legal action|lawsuit|going to get banned|will be (banned|deleted)|reported your (\w+ )?account|infected|virus|do not turn off)\b",
+     "Scares you with arrest, a ban or a virus"),
+    ("callback", 2, r"\b(call (our|the) (support|fraud|security|help) (line|team|desk|department)|call our technicians|press 1|read us the (code|one-time code))\b",
+     "Wants you to call or talk to them, where they can pressure you"),
+    ("job", 2, r"\b(work from home|earn \$?\d+.{0,12}(per|a) (day|hour)|\$\d+ ?[-–] ?\$?\d+ (daily|a day|per day)|easy money|simple online tasks|online tasks|part[- ]time job|found your resume|recruit(ing|er)|staffing agency)\b",
      "Too-good-to-be-true job offer"),
+    ("move_chat", 2, r"\b(add me on (whatsapp|telegram|signal)|text me on (whatsapp|telegram)|join my (private )?server|message (this|the) \w+ (admin )?on discord)\b",
+     "Moves you to another app where scam reports can't follow"),
+    ("investment", 3, r"\b(wrong number|made \d+% |i could teach you|doubling|double your|send [\d.]+ ?\w+,? get [\d.]+ ?\w* back|guaranteed (return|profit))",
+     "Investment pitch from a stranger: the 'wrong number' crypto script"),
+    ("upgrade", 3, r"\b(account needs to be upgraded|upgrade(d)? to (a )?business( account)?|pay you back)\b",
+     "Fake buyer: real payment apps never charge you to receive money"),
 ]
+
+# Known scripts: the families scammers reuse. A message "matches" one when it hits its
+# signature findings; this names the scam for the user and adds weight to the score.
+SCRIPTS = [
+    ("Unpaid toll text", {"toll"}, {"link", "urgency", "fee", "reply_trick", "impersonation"},
+     "A text says you owe a few dollars in tolls and links to a fake payment page. The FTC calls this one of the most reported texts of 2024–2025."),
+    ("Fake delivery notice", {"delivery", "fee"}, {"link", "urgency", "impersonation"},
+     "A 'your package is stuck' text with a link to a page that steals card details."),
+    ("Grandparent / new number", {"family"}, {"payment", "secrecy", "urgency", "threat"},
+     "Someone pretends to be a grandchild or child on a new number and needs money fast, and secretly."),
+    ("Free Robux / V-Bucks / Nitro", {"prize"}, {"secrets", "link", "move_chat", "secrecy"},
+     "A free in-game currency offer that's really after your login."),
+    ("Account takeover", {"secrets", "callback"}, {"link", "urgency", "impersonation", "threat"},
+     "A fake alert from a bank or app that gets you to hand over your login or a one-time code."),
+    ("Government or arrest threat", {"threat"}, {"payment", "impersonation", "callback", "urgency"},
+     "Someone claims to be the IRS, police or Social Security and threatens you unless you pay."),
+    ("Task job scam", {"job"}, {"move_chat", "secrets", "payment"},
+     "A job paying a lot for simple online tasks. Later, you're asked to pay to 'unlock' your earnings."),
+    ("Wrong-number crypto romance", {"investment"}, {"payment", "move_chat"},
+     "A friendly stranger 'texts the wrong number', builds trust, then pitches a crypto investment."),
+    ("Fake buyer (overpayment)", {"upgrade"}, {"payment"},
+     "A buyer for your stuff who says you must pay a fee to receive their payment."),
+]
+
 
 
 @dataclass
@@ -64,6 +104,15 @@ def _lev(a: str, b: str) -> int:
             cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
         prev = cur
     return prev[-1]
+
+
+def _looks_like(part: str, brand: str) -> bool:
+    """paypa1 ~ paypal, dlscord ~ discord, amaz0n ~ amazon; but stream is not steam.
+    Short brands only count same-length swaps; long ones allow two edits."""
+    d = _lev(part, brand)
+    if len(brand) < 7:
+        return d == 1 and len(part) == len(brand)
+    return 0 < d <= 2
 
 
 URL_RE = re.compile(r"\b((?:https?://|www\.)[^\s<>\"']+|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|gov|top|xyz|icu|click|live|info|shop|buzz|ly|gg|co|io|me|support|online|sbs|lol|cyou|rest|mom)(?:/[^\s<>\"']*)?)", re.I)
@@ -103,7 +152,7 @@ def inspect_url(raw: str) -> list[str]:
         if brand in tokens or (len(brand) >= 5 and brand in squashed):
             warns.append(f"mentions '{brand}' but isn't {real[0]}")
             break
-        if len(brand) >= 5 and 0 < _lev(name, brand) <= 2:
+        if len(brand) >= 5 and any(_looks_like(part, brand) for part in [name, *name.split("-")]):
             warns.append(f"looks like a misspelling of {real[0]}")
             break
     if parts.scheme == "http" and raw.lower().startswith("http://"):
@@ -135,5 +184,22 @@ def analyze(text: str) -> dict:
     # combinations that are much stronger together than apart
     if {"impersonation", "link"} <= kinds or {"urgency", "payment"} <= kinds or {"family", "payment"} <= kinds:
         score += 3
+    script = match_script(kinds)
+    if script and script["strength"] >= 2:
+        score += 2
     level = "high" if score >= 8 else "medium" if score >= 4 else "low"
-    return {"score": score, "level": level, "findings": [asdict(f) for f in findings], "links": links}
+    return {"score": score, "level": level, "findings": [asdict(f) for f in findings], "links": links, "script": script}
+
+
+def match_script(kinds: set[str]) -> dict | None:
+    """The known scam script these findings fit best, or None. strength = how many of the
+    script's signals showed up (signature + supporting)."""
+    best = None
+    for name, signature, support, explain in SCRIPTS:
+        if not (signature & kinds):
+            continue
+        strength = len(signature & kinds) + len(support & kinds)
+        if not best or strength > best["strength"]:
+            best = {"name": name, "explain": explain, "strength": strength,
+                    "signals": sorted((signature | support) & kinds)}
+    return best

@@ -87,3 +87,4 @@ h1{font:400 clamp(38px,5.5vw,56px)/1 "Archivo Black",Inter,sans-serif;letter-spa
 .shotchip{background:#fff;box-shadow:0 0 0 2px var(--ink) inset}
 .flags li.none{display:block}
 .left{display:flex;flex-direction:column}
+.script{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--red);background:#fff6f5}

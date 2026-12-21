@@ -34,8 +34,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--provider", help="also judge with this provider (claude/ollama)")
     ap.add_argument("--show-misses", action="store_true")
+    ap.add_argument("--set", default="messages", help="messages (tuning set) or holdout (written after the rules were frozen)")
     args = ap.parse_args()
-    rows = [json.loads(l) for l in (ROOT / "eval" / "messages.jsonl").read_text().splitlines() if l.strip()]
+    rows = [json.loads(l) for l in (ROOT / "eval" / f"{args.set}.jsonl").read_text().splitlines() if l.strip()]
     from app.analyzers import analyze
     systems = {"v1.0 rules": lambda t, a=load_v1().analyze: a(t)["level"] != "low",
                "v2.0 rules": lambda t: analyze(t)["level"] != "low"}

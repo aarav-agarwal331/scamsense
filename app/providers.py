@@ -13,7 +13,8 @@ Write for someone who is not technical. Be calm and kind, not scary."""
 def _user(text: str, analysis: dict) -> str:
     flags = [{"kind": f["kind"], "matched": f["text"], "why": f["why"]} for f in analysis["findings"]]
     return (f"MESSAGE:\n<<<\n{text}\n>>>\n\nAUTOMATIC CHECKS (risk score {analysis['score']}, level {analysis['level']}):\n"
-            f"{json.dumps(flags, indent=1)}\n\nLINKS: {json.dumps(analysis['links'])}")
+            f"{json.dumps(flags, indent=1)}\n\nLINKS: {json.dumps(analysis['links'])}"
+            + (f"\n\nCLOSEST KNOWN SCRIPT: {analysis['script']['name']} ({analysis['script']['explain']})" if analysis.get("script") else ""))
 
 
 class ClaudeProvider:
@@ -78,7 +79,9 @@ class RulesProvider:
         summary = {"scam": "This message has several signs of a scam. Don't act on it.",
                    "suspicious": "Some things in this message are worrying. Check it a different way before doing anything.",
                    "safe": "We didn't find common scam signs, but stay careful with links and money requests."}[risk]
-        return Verdict(risk=risk, scam_type="unknown (rule check only)", summary=summary, red_flags=flags,
+        script = analysis.get("script")
+        scam_type = script["name"] if script and risk != "safe" else "unknown (rule check only)"
+        return Verdict(risk=risk, scam_type=scam_type, summary=summary, red_flags=flags,
                        what_to_do=todo[:4], safe_reply="Don't reply." if risk != "safe" else "Reply only if you know the sender.",
                        family_alert=f"Heads up: I got a message that looks like a scam ({', '.join(sorted(seen)) or 'no clear signs'}). If you get one like it, don't click or pay anything.")
 
