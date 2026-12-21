@@ -4,29 +4,38 @@ import ipaddress, re, unicodedata
 from dataclasses import dataclass, asdict
 from urllib.parse import urlsplit
 
-BRANDS = {  # brand -> its real registrable domains
-    "paypal": ["paypal.com"], "amazon": ["amazon.com"], "apple": ["apple.com", "icloud.com"],
-    "netflix": ["netflix.com"], "usps": ["usps.com"], "ups": ["ups.com"], "fedex": ["fedex.com"],
-    "irs": ["irs.gov"], "chase": ["chase.com"], "wellsfargo": ["wellsfargo.com"],
-    "bankofamerica": ["bankofamerica.com"], "microsoft": ["microsoft.com", "live.com"],
-    "google": ["google.com"], "coinbase": ["coinbase.com"], "venmo": ["venmo.com"],
-    "zelle": ["zellepay.com"], "instagram": ["instagram.com"], "roblox": ["roblox.com"],
-    "steam": ["steampowered.com", "steamcommunity.com"], "discord": ["discord.com", "discord.gg"],
+BRANDS = {  # brand -> its real registrable domains (the first is the one we name)
+    "paypal": ["paypal.com", "paypal.me", "paypalobjects.com"], "amazon": ["amazon.com", "amazon.co.uk", "amazon.ca", "amazon.de", "amazon.fr", "amazon.it", "amazon.es", "amazon.co.jp", "amazon.com.au", "amazon.in", "amazon.com.mx", "amazon.com.br", "amazon.nl", "amazon.se", "amazon.pl", "amazon.sg", "amazon.ae", "amazon.com.tr", "amazon.com.be", "amazonaws.com", "amazon.jobs", "a2z.com", "media-amazon.com"],
+    "apple": ["apple.com", "icloud.com", "apple.co", "mzstatic.com", "icloud-content.com"],
+    "netflix": ["netflix.com", "netflix.net", "nflxext.com"], "usps": ["usps.com"], "ups": ["ups.com"], "fedex": ["fedex.com"],
+    "irs": ["irs.gov"], "chase": ["chase.com", "jpmorganchase.com"], "wellsfargo": ["wellsfargo.com"],
+    "bankofamerica": ["bankofamerica.com"],
+    "microsoft": ["microsoft.com", "microsoftonline.com", "live.com", "office.com", "office365.com", "outlook.com", "msn.com",
+                  "bing.com", "windows.net", "azure.com", "sharepoint.com", "xbox.com", "skype.com", "msauth.net", "msftauth.net"],
+    "google": ["google.com", "googleusercontent.com", "gmail.com", "youtube.com", "gstatic.com", "googleapis.com", "google.co.uk",
+               "google.ca", "google.de", "google.com.au", "goo.gl", "g.co"],
+    "coinbase": ["coinbase.com"], "venmo": ["venmo.com"],
+    "zelle": ["zellepay.com", "zelle.com"], "instagram": ["instagram.com", "cdninstagram.com"], "roblox": ["roblox.com", "rbxcdn.com"],
+    "steam": ["steampowered.com", "steamcommunity.com", "steamstatic.com"], "discord": ["discord.com", "discord.gg", "discordapp.com", "discord.media"],
 }
+ALIASES = {"icloud": "apple", "appleid": "apple", "gmail": "google", "youtube": "google", "outlook": "microsoft",
+           "hotmail": "microsoft", "office365": "microsoft", "steamcommunity": "steam", "bofa": "bankofamerica"}
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "rb.gy", "is.gd", "cutt.ly", "ow.ly", "shorturl.at", "tiny.cc", "s.id"}
-RISKY_TLDS = {"top", "xyz", "icu", "click", "live", "info", "shop", "buzz", "cyou", "rest", "mom", "sbs", "lol", "support", "online"}
-TWO_PART_SUFFIXES = {"co.uk", "com.au", "co.in", "com.br", "co.jp"}
+RISKY_TLDS = {"top", "xyz", "icu", "click", "live", "info", "shop", "buzz", "cyou", "rest", "mom", "sbs", "lol", "support", "online",
+              "vip", "site", "tk", "ml", "ga", "cf", "gq", "pw", "fun", "win", "bid", "cfd", "help"}
+TWO_PART_SUFFIXES = {"co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "co.in", "com.br", "co.jp", "co.nz", "co.za", "com.mx",
+                     "com.tr", "com.sg", "com.be", "co.kr", "com.cn", "com.hk", "com.ar"}
 
 PATTERNS = [
     ("urgency", 2, r"\b(urgent|immediately|asap|within \d+ ?(hours?|minutes?|hrs?)|act now|final notice|last chance|today only|by tonight|for the next hour|expire[sd]?|expires? tonight|suspend(ed)?|locked|deactivat\w+)\b",
      "Pressure to act fast so you don't stop and think"),
     ("payment", 3, r"\b(gift ?cards?|itunes card|google play card|steam card|bitcoin|btc|crypto|usdt|wire transfer|western union|moneygram|zelle|cash ?app|venmo)\b",
      "Asks for a payment method that's hard to get back"),
-    ("secrets", 3, r"\b(verification code|one[- ]time (pass)?code|otp|pin|password|social security number|ssn|login details|security code|2fa code|username (and|\+|&) password|(enter|type) your \w+ login|verify your (account|identity))\b",
+    ("secrets", 3, r"\b(verification code|one[- ]time (pass)?code|otp|(send|give|tell|share|confirm|enter|type|reply with|text)( me| us)? (your|ur) (pin|password|passcode|pass|login|code)|(your|ur) (pin|password|passcode) (is needed|is required|to verify)|social security number|ssn|login details|security code|2fa code|username (and|\+|&) password|(enter|type) your \w+ login|verify your (account|identity))\b",
      "Asks for a code, password or personal number"),
-    ("prize", 2, r"\b(you('ve| have)? won|winner|claim (your|it)|free (iphone|gift|money|robux|v-?bucks|nitro|skins?)|(robux|v-?bucks) generator|giveaway|giving away|lottery|sweepstakes|selected)\b",
+    ("prize", 2, r"\b(you('ve| have)? won|winner|claim (your|it)|free (iphone|gift|money|robux|v-?bucks|nitro|skins?)|(robux|v-?bucks) generator|lottery|sweepstakes|(giveaway|giving away|selected)(?=[\s\S]{0,120}\b(free|claim|reward|prize|robux|v-?bucks|nitro|gift ?card|won|winner)\b))",
      "Prize or freebie you didn't enter for"),
-    ("impersonation", 1, r"\b(irs|social security administration|police|sheriff|usps|fedex|ups|royal mail|e-?zpass|sunpass|fastrak|amazon|paypal|apple id|apple support|microsoft support|wells fargo|chase alert|bank|tech support|customer service|fraud department|steam admin)\b",
+    ("impersonation", 1, r"\b(irs|social security administration|police|sheriff|usps|fedex|(?-i:UPS)|royal mail|e-?zpass|sunpass|fastrak|amazon|paypal|apple id|apple support|microsoft support|wells fargo|chase alert|bank|tech support|customer service|fraud department|steam admin)\b",
      "Claims to be an official organisation or company"),
     ("family", 2, r"\b(hi (mom|dad|grandma|grandpa)|(this is )?my new (phone|number)|new number|it'?s me|don'?t tell (mom|dad|grandma|grandpa)|i'?m in (trouble|jail)|bail|using a friends? phone|lost (my|mine))\b",
      "Classic 'family member in trouble' / new-number script"),
@@ -116,14 +125,15 @@ def _lev(a: str, b: str) -> int:
 
 def _looks_like(part: str, brand: str) -> bool:
     """paypa1 ~ paypal, dlscord ~ discord, amaz0n ~ amazon; but stream is not steam.
-    Short brands only count same-length swaps; long ones allow two edits."""
+    Short brands only count same-length swaps; only long ones (9+) allow two edits,
+    so discogs isn't read as discord."""
     d = _lev(part, brand)
     if len(brand) < 7:
         return d == 1 and len(part) == len(brand)
-    return 0 < d <= 2
+    return 0 < d <= (2 if len(brand) >= 9 else 1)
 
 
-URL_RE = re.compile(r"\b((?:https?://|www\.)[^\s<>\"']+|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|gov|top|xyz|icu|click|live|info|shop|buzz|ly|gg|co|io|me|support|online|sbs|lol|cyou|rest|mom)(?:/[^\s<>\"']*)?)", re.I)
+URL_RE = re.compile(r"\b((?:https?://|www\.)[^\s<>\"']+|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|gov|top|xyz|icu|click|live|info|shop|buzz|ly|gg|co|io|me|support|online|sbs|lol|cyou|rest|mom|app|vip|site|cc|dev|biz|us|uk|ca|de|link|store|tk|ml|ga|cf|gq|pw|ws|tv|ai|fun|website|space|cloud|help|page|win|bid|cfd)(?:\.[a-z]{2})?(?![\w-])(?:/[^\s<>\"']*)?)", re.I)
 
 
 def inspect_url(raw: str) -> list[str]:
@@ -157,7 +167,7 @@ def inspect_url(raw: str) -> list[str]:
     for brand, real in BRANDS.items():
         if official:
             break
-        if brand in tokens or (len(brand) >= 5 and brand in squashed):
+        if brand in tokens or (len(brand) >= 5 and brand in squashed) or any(a in squashed for a, b in ALIASES.items() if b == brand):
             warns.append(f"mentions '{brand}' but isn't {real[0]}")
             break
         if len(brand) >= 5 and any(_looks_like(part, brand) for part in [name, *name.split("-")]):

@@ -65,3 +65,26 @@ def test_refund_callback_and_fake_seller_families():
 
 def test_real_appointment_with_a_phone_number_is_fine():
     assert analyze("Reminder: dental appointment Tue at 10:30 AM. Reply C to confirm or call 555-0123 to reschedule.")["level"] == "low"
+
+
+def test_round3_false_alarms_stay_low():
+    from app.analyzers import analyze
+    for t in ["Order confirmed on amazon.co.uk, arriving Friday.",
+              "Here are the photos https://lh3.googleusercontent.com/abc123",
+              "Sign in at login.microsoftonline.com to see the shared file",
+              "Can you send me the pin for the garage door? I'm locked out lol",
+              "Your password was changed. If this was you, you can ignore this email.",
+              "Team lunch Friday. Sam is giving away his old monitor",
+              "Congrats! You've been selected for the Dean's List",
+              "Notes on the follow-ups from the check-ups",
+              "The record is on discogs.com"]:
+        a = analyze(t)
+        assert a["level"] == "low" and not a.get("script"), (t, a["findings"])
+
+
+def test_round3_links_without_a_scheme_on_newer_endings_are_checked():
+    from app.analyzers import analyze
+    for t, why in [("Update billing at icloud-storage-help.app", "apple"), ("Pay your DMV balance at dmv-ca.vip today", ".vip")]:
+        links = [f for f in analyze(t)["findings"] if f["kind"] == "link"]
+        assert links and why in links[0]["why"], t
+    assert [f["text"] for f in analyze("go to amazon.co.uk/orders now")["findings"] if f["kind"] == "link"] == []
