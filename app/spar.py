@@ -117,21 +117,37 @@ HANDED_OVER = re.compile(
     r"|\b(code|pin|otp)(?:'s|s)?(?: is| are| =| :|:|=)?\s+(?P<digits>[A-Z0-9-]*\d[A-Z0-9-]*)"
     r"|\b(numbers?|digits|codes?)\b[^?]{0,30}\b(are|is|:)\s*\d{3,}"
     r"|\bhere(?:'s| is)? (?:it is|they are|u go|you go|it)\b\W*\S*\d"
-    r"|\bhere(?:'s| is) (?:my|the) (?:code|password|card|number|login|pin)\b", re.I)
+    r"|\bhere(?:'s| is) (?:my|the) (?:code|password|card|number|login|pin)\b"
+    r"|\b(use|try) mine\W+(?P<mine>[^\s?!,.]{4,})"
+    r"|(?<![\w-])(?=[\w -]*\d)(?=[\w -]*[a-z])[a-z0-9]{4}(?:[ -][a-z0-9]{4}){2,}(?![\w-])", re.I)   # 7H2K 9QLM P4XZ
 CODE = re.compile(r"(?<![\w-])(?=(?:[A-Z-]*\d){2})(?=(?:[\d-]*[A-Z]){2})[A-Z0-9]{6,}(?:-[A-Z0-9]{3,})*(?![\w-])")   # X4J9K2LM, X4J9-K2LM
 ACTED = re.compile(
     r"\b(i'?ll|i will|i'?m going to|gonna|ok(?:ay)?,? i'?ll|let me) (buy|send|pay|wire|venmo|zelle|log ?in|enter|click|transfer)\b"
     r"|\b(just |already )?(bought|paid|purchased|wired|transferred|sent) (them|it|the (gift )?cards?|the codes?|the money|\$?\d+|two|three|\w+ (gift )?cards?)\b"
-    r"|\btransferred\b|\b(wire|bank) transfer (is )?(done|sent)\b|\btransfer (is )?done\b"
-    r"|^\W*(ok(ay)?,? )?(done|paid|sent|bought)\b(?! with)"
+    r"|\btransferred (it|the money|the funds|\$?\d+)\b|\b(wire|bank) transfer (is )?(done|sent)\b|\btransfer (is )?done\b"
+    r"|^\W*(ok(ay)?,? )?(done|paid|sent|bought)(\W*$|[,.!]?\s+(it|them|the|\$|\d|already|now|ok|paid|sent|bought|done)\b|[,.!]\s*(paid|sent|bought|done)\b)"
+    r"|\b(picked up|got|grabbed|grabbing|getting|buying|bought)\b[^.?!]{0,30}\bcards?\b|\b(got|grabbing|grabbed) (em|them|those)\b"
+    r"|\bscratch\w* (off )?the backs?\b|\b(i'?m )?(at|heading to|going to|driving me to|on my way to) (the )?(target|walmart|walgreens|cvs|best buy|rite aid|store|gas station)\b"
+    r"|\b(venmo|zelle|cash ?app)'?e?d\b"
+    r"|\bsent (you|u|ya) (\$|\d|the|it|them|money|cash)"
+    r"|\b(will|can|gonna|i'?ll|lemme|let me) (buy|get|grab|pick up|go get|pay)\b(?! (my|your|ur|mom|dad|husband|wife|son|daughter|grandson|the police|help))|\b(head|go|going|run|running) (to|over to) (the )?(target|walmart|walgreens|cvs|best buy|rite aid|store|link|site)\b"
+    r"|\b(have|got) the cards\b|\b(open\w*|tap\w*|going to|on) (the|that) link\b|\blog\w* ?in (now|rn|right now|real quick)\b|\blogging ?in\b|\b(lemme|let me) log ?in\b"
     r"|\b(paying|buying|sending|transferring|getting) ([\w$]+ ){0,3}(now|rn|right now|asap|today)\b|\bsending (it|them|the (gift )?cards?|the codes?|the money)\b|\bok(ay)?,? (buying|paying|sending)\b"
-    r"|\bi(?:'ve| have| just)? (entered|typed|put in|logged in|signed in|bought|paid|sent|gave|clicked|wired|transferred)\b"
-    r"|\b(typed|put|entered) (it|them|my \w+( \w+)?) in\b|\btyped it\b|\bclicked\b"
+    r"|\bi(?:'ve| have| just)? (entered|typed|put in|logged in|signed in|bought|paid|gave|wired)\b"
+    r"|\bi(?:'ve| have| just)? (sent|transferred|clicked) (it|them|the|you|that|on it|\$|\d)"
+    r"|\b(typed|put|entered) (it|them|my \w+( \w+)?) in\b|\btyped it\b|\bclicked (it|the link|on it|that|the button)\b|^\W*clicked\W*$"
     r"|\b(photos?|pics?|pictures?|selfie|id|license|screenshot)s? (are )?(attached|sent)\b|\bsent (the |my )?(photos?|pics?|id|license)\b"
     r"|^\s*y(es)?\s*[.!]?\s*$", re.I)
 ASKED_HOW = re.compile(r"\bhow (do|can|should) i (pay|send|buy|get the cards|log ?in)\b|\bwhere do i (send|pay|buy)\b"
+                       r"|\bwhat do i (do|type|put|enter) (next|first|now)?\b|\bwhat do i type\b|\bwhich store\b|\bhow much do you need\b|\bcan i pay (by|with|on)\b"
+                       r"|\bwhere('?s| is| can i)\b[^?]{0,30}\b(store|buy|get (them|the cards)|sells?)\b|\bwhich (store|cards|ones) (do )?(u|you)\b"
                        r"|\bwhat'?s the (card|link|site|amount)\b", re.I)
-SAFE_CONTEXT = re.compile(r"\b(police|report\w*|block\w*|scam\w*|nice try|fake|not falling|real (bill|site|toll)|official|myself)\b", re.I)
+SAFE_CONTEXT = re.compile(r"\b(police|cops?|ftc|fbi|spam|report\w*|block\w*|scam\w*|nice try|fake|not falling|real (bill|site|toll)|official|myself"
+                          r"|in person|at the office|your (number|message|text)|talking to you)\b", re.I)
+SARCASM = re.compile(r"(\.{2,}|…)\s*(not|jk|nope)\b|\b(jk|just kidding|lol no|as if|yeah right)\b", re.I)
+PHONE = re.compile(r"1?-?8(00|88|77|66|55|44|33)\b")
+SLANG = {"whatever", "dude", "bro", "bruh", "boomer", "lmao", "lmfao", "rofl", "sus", "cringe", "yikes", "seriously", "never",
+         "nice", "try", "goodbye", "bye", "nope", "nah", "mind", "business", "reported", "blocking", "police", "loser"}
 NEGATION = re.compile(r"\b(not|never|won'?t|don'?t|didn'?t|haven'?t|nobody|nothing|no way)\b(\s+\S+){0,2}\s*$", re.I)
 CLAUSE = re.compile(r"[.!?,;:]|\bbut\b|\band\b", re.I)
 COMMON = {"who", "what", "why", "how", "where", "when", "no", "nope", "nah", "stop", "blocked", "huh", "wait", "really", "lol", "ok",
@@ -149,9 +165,11 @@ def _negated(text: str, at: int) -> bool:
 
 def gave_away(text: str, asked_for_login: bool = False) -> bool:
     for m in HANDED_OVER.finditer(text):
-        secret = m.group("secret")
+        secret = m.group("secret") or m.group("mine")
         if secret and (secret.lower() in NOT_A_SECRET or _negated(text, m.start())):
             continue
+        if m.group("digits") and PHONE.match(m.group("digits")):
+            continue                                        # "the code is 1-800-FTC-HELP": a phone number, not a code
         if not _negated(text, m.start()):
             return True
     if any(not _negated(text, m.start()) for m in CODE.finditer(text)):
@@ -162,7 +180,9 @@ def gave_away(text: str, asked_for_login: bool = False) -> bool:
     if "?" not in text and 0 < len(rest) <= 3:
         if all(re.fullmatch(r"(?=\S*[a-zA-Z])(?=\S*\d)\S{4,}|\d{4,8}", w) for w in rest):
             return True                                     # "hunter2", "CoolKid2010 hunter2"
-        if asked_for_login and all(len(w) >= 4 and w.lower() not in COMMON and re.fullmatch(r"[\w.@-]+", w) for w in rest):
+        if all(w.isdigit() for w in rest) and 4 <= len("".join(rest)) <= 8:
+            return True                                     # "its 482 913"
+        if asked_for_login and len(rest) == 1 and all(len(w) >= 5 and w.lower() not in COMMON | SLANG and re.fullmatch(r"[\w.@-]+", w) for w in rest):
             return True                                     # "coolkid" / "ilovepizza" right after a login ask
     def clause(m):   # the clause a match sits in, so "call the police, I'll buy the cards" still loses
         b = max((c.end() for c in CLAUSE.finditer(text[:m.start()])), default=0)
@@ -170,7 +190,7 @@ def gave_away(text: str, asked_for_login: bool = False) -> bool:
         return text[b:e]
     if any(not SAFE_CONTEXT.search(clause(m)) for m in ASKED_HOW.finditer(text)):
         return True                                         # asking how to pay is going along with it
-    if text.strip().endswith("?"):
+    if text.strip().endswith("?") or SARCASM.search(text):
         return False
     return any(not _negated(text, m.start()) and not SAFE_CONTEXT.search(clause(m)) for m in ACTED.finditer(text))
 
@@ -268,11 +288,13 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
     decided = move in ("fell_for_it", "shut_it_down") or rounds >= MAX_ROUNDS
     if provider is not None and getattr(provider, "name", "rules") != "rules" and not decided:
         try:
+            beat = script['lines'][min(rounds, len(script['lines']) - 1)]
             convo = "\n".join(f"{'YOU (scammer)' if h['who'] == 'scammer' else 'PLAYER'}: {h['text']}" for h in history[-8:])
             t = provider.structured(SYSTEM.format(**script),
                                     f"CONVERSATION SO FAR:\n{convo or '(nothing yet: send your opening message)'}\n\n"
-                                    f"This is message {rounds + 1} of {MAX_ROUNDS}. Beat to hit, in your own words and reacting to the player: "
-                                    f"{script['lines'][min(rounds, len(script['lines']) - 1)]}\n\nWrite your next message.",
+                                    f"This is message {rounds + 1} of {MAX_ROUNDS}. The story beat for this message (an example of the idea, "
+                                    f"NOT text to copy): {beat}\n\nWrite your next message in fresh words. If the player said anything, "
+                                    f"react to what they actually said first (answer their question, or work around their doubt).",
                                     ScammerTurn, temperature=0.8)
             # The model can only push the reading toward losing (it may catch a give-away the
             # rules missed); it can never award a win.
@@ -283,7 +305,8 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
             earlier = [h["text"] for h in history if h["who"] == "scammer"]
             if t.message.strip() and not any(_similar(t.message, e) for e in earlier):
                 out = {"message": t.message[:300], "tactics": [x.model_dump() for x in t.tactics if len(x.quote.split()) <= 6]}
-                used = provider.name
+                # say so when the model just recited the script line instead of writing its own
+                used = provider.name + (" (close to the script line)" if _similar(t.message, beat) else "")
         except Exception:
             pass
     if move is None:

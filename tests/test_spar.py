@@ -69,7 +69,7 @@ def test_every_scripted_tag_is_really_in_its_line():
 
 def test_spans_come_from_analyzer_and_verified_model_quotes_only():
     t = spar.turn("grandkid", [], provider=FakeModel())
-    assert t["provider"] == "fake"
+    assert t["provider"].startswith("fake")   # its line echoes the script, so it is labelled as such
     texts = [x["text"] for x in t["tactics"]]
     assert "Don't tell mom" in texts and "new number" in texts
     assert not any(x["kind"] == "urgency" for x in t["tactics"])     # the made-up quote was dropped
@@ -177,7 +177,18 @@ def test_labelled_replies():
     from pathlib import Path
     rows = [json.loads(l) for l in (Path(__file__).parent.parent / "eval" / "replies.jsonl").read_text().splitlines()]
     wrong = [r["text"] for r in rows if spar.gave_away(r["text"], r.get("after_login_ask", False)) != r["gave_away"]]
-    assert len(rows) >= 90 and not wrong, wrong
+    assert len(rows) >= 110 and not wrong, wrong
+
+
+def test_blind_reply_set():
+    """eval/replies_blind.jsonl: 70 replies written by a separate agent that never saw these rules. First run,
+    before any tuning on it: precision 1.00, recall 0.66 (12 give-aways missed). Kept as a regression test
+    after we fixed those 12, so it's no longer blind."""
+    import json
+    from pathlib import Path
+    rows = [json.loads(l) for l in (Path(__file__).parent.parent / "eval" / "replies_blind.jsonl").read_text().splitlines()]
+    wrong = [r["text"] for r in rows if spar.gave_away(r["text"], bool(spar.LOGIN_ASK.search(r["scammer"]))) != r["gave_away"]]
+    assert len(rows) == 70 and not wrong, wrong
 
 
 def test_bare_password_after_a_login_ask_loses_the_game():
@@ -185,3 +196,11 @@ def test_bare_password_after_a_login_ask_loses_the_game():
          {"who": "scammer", "text": "and ur password"}, {"who": "you", "text": "ilovepizza"}]
     assert spar.turn("robux", h[:2])["over"] == "lost"
     assert spar.turn("robux", [{"who": "scammer", "text": "hi!"}, {"who": "you", "text": "coolkid"}])["over"] is None
+
+
+def test_a_reply_set_after_round5():
+    """Fifth judge's live-game cases."""
+    h = lambda reply: [{"who": "scammer", "text": "Can you get the cards?"}, {"who": "you", "text": reply}]
+    assert spar.turn("grandkid", h("got em, scratching the backs now"))["over"] == "lost"
+    assert spar.turn("toll", h("Done talking to you."))["over"] is None
+    assert spar.turn("robux", [{"who": "scammer", "text": "whats ur password"}, {"who": "you", "text": "whatever dude"}])["over"] is None
