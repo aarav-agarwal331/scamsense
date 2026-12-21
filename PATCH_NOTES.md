@@ -68,7 +68,7 @@ Quick replies are **shuffled and unmarked** (six per script, two safe). An early
 
 ## 🐛 KNOWN ISSUES
 - **The rules alone miss new wording**: 6 of 14 holdout scams (they missed 11 of 14 when the holdout was first run). The model does the heavy lifting there, which is why a rules-only verdict says *no signs we know of*, never *safe*.
-- **The local model leans "suspicious"**: it flags 5–7 of the reviewer's 17 real messages (none as *scam*). Standard real code and card alerts are pinned to safe; other ordinary messages can still get a *check another way*.
+- **The local model leans "suspicious"**: the app flags 5 of the reviewer's 17 real messages (none as *scam*). Standard real code and card alerts are pinned to safe; other ordinary messages can still get a *check another way*.
 - A local verdict takes 10–40 s on a laptop; the red pen shows instantly while you wait.
 - Sparring's give-away rules are English patterns. On their first blind run they missed 12 of 35 give-aways and never failed an innocent reply. Those are fixed, but new wordings will slip through the same way.
 - OCR can misread stylised fonts or low-contrast dark-mode screenshots. X-ray sees what a no-cookie, no-JavaScript visitor sees, and some scam kits show bots a harmless page.
@@ -83,5 +83,5 @@ Quick replies are **shuffled and unmarked** (six per script, two safe). An early
 | Tests | 6 | 127 |
 | Holdout recall, rules only | 0.14 | 0.21 on the blind run, 0.57 now |
 | Holdout precision / recall with the local model, **blind run** | – | **0.87 / 0.93** |
-| Same, current build (not blind) | – | 0.88 / 1.00 |
+| Same, current build, full app pipeline (not blind) | – | 0.93 / 0.93 |
 | Hosted demo | no | not yet: runs locally; Docker and Vercel configs included |

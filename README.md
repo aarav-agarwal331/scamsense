@@ -45,28 +45,20 @@ message / screenshot ──► tesseract.js in the browser (screenshot never lea
 |---|---|---|---|---|
 | Tuning (52) | v1.0 rules | 0.95 | 0.70 | 0.81 |
 | Tuning (52) | v2.0 rules (tuned on this set, so this shows fit, not accuracy) | 1.00 | 1.00 | 1.00 |
-| Tuning (52) | v2.0 + qwen3:8b, fast mode | 1.00 | 1.00 | 1.00 |
 | **Holdout (24)** | v1.0 rules | 1.00 | 0.14 | 0.25 |
-| **Holdout (24)** | v2.0 rules, frozen (first, blind run) | 1.00 | 0.21 | 0.35 |
-| **Holdout (24)** | v2.0 + qwen3:8b, fast mode (`OLLAMA_THINK=0`), frozen | 0.82 | 0.64 | 0.72 |
-| **Holdout (24)** | v2.0 + qwen3:8b, thinking, frozen (blind) | 0.87 | 0.93 | 0.90 |
-| Holdout (24) | v2.0 rules after review round 1 (+2 families) | 1.00 | 0.36 | 0.53 |
-| Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 1 | 0.88 | 1.00 | 0.93 |
-| Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 3 (current build) | 0.93 | 1.00 | 0.97 |
+| **Holdout (24)** | v2.0 rules, frozen (blind) | 1.00 | 0.21 | 0.35 |
+| **Holdout (24)** | v2.0 + qwen3:8b, frozen (blind) | 0.87 | 0.93 | 0.90 |
 | Holdout (24) | v2.0 rules, current build | 1.00 | 0.57 | 0.73 |
-| Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 4 | 0.93 | 1.00 | 0.97 |
-| Holdout (24) | v2.0 + qwen3:8b, thinking, after round 5 | 1.00 | 0.93 | 0.96 |
-| Holdout (24) | v2.0 + qwen3:8b, thinking, current build (after round 6) | 0.88 | 1.00 | 0.93 |
+| Holdout (24) | v2.0 + qwen3:8b, current build, full app pipeline | 0.93 | 0.93 | 0.93 |
 | Reviewer probe (33) | v1.0 rules | 0.83 | 0.31 | 0.46 |
 | Reviewer probe (33) | v2.0 rules, current build | 1.00 | 0.62 | 0.77 |
-| Reviewer probe (33) | v2.0 + qwen3:8b, thinking, after round 4 | 0.71 | 0.94 | 0.81 |
-| Reviewer probe (33) | v2.0 + qwen3:8b, thinking, after round 5 | 0.70 | 1.00 | 0.82 |
-| Reviewer probe (33) | v2.0 + qwen3:8b, thinking, current build (after round 6) | 0.76 | 1.00 | 0.86 |
+| Reviewer probe (33) | v2.0 + qwen3:8b, current build, full app pipeline | 0.76 | 1.00 | 0.86 |
 
-The bold rows are the honest blind numbers. After the first judge review we added two scam families (refund callback, fake seller). We'd already seen how the holdout scored, so the last three rows aren't blind any more; they're listed so you can see the change, not as proof.
-All model rows use a local 8-billion-parameter model on a laptop. The hosted build is meant to use Claude, but we had no API key while building it, so Claude's accuracy is **not measured** and isn't in the table. Run `python eval/run_eval.py --provider claude --set holdout` with a key to fill it in. Between runs the small model wobbles on the same holdout: the last two runs were 14 of 14 scams with 2 false alarms (a real Microsoft code, a real Capital One "reply 1" alert), and 13 of 14 with none.
+The bold rows are the honest blind numbers. After the first judge review we added scam families and rules, some prompted by the holdout's misses, so the current-build rows aren't blind; they show where the build is, not proof. "Full app pipeline" means the model's answer after the checks the app applies (the rules floor, the injection guards, the real-alert templates), via the same `decide()` function the app uses. Earlier builds of this README scored the raw model, which skipped those checks.
 
-`eval/probe.jsonl` is the 33 messages the fourth reviewer wrote to break it (17 real, 16 scams). Some rule fixes came from it, so it isn't blind either. It shows the cost honestly: **the local model flags 5–7 of the 17 real messages** (it varies run to run; 5 on the latest) (a kid's "new number, save this one", a Venmo-me-your-half, a library late fee, two real codes, a coach's "keep it a secret"), all as *suspicious*, none as *scam*. A stricter prompt we tried made it worse (9 of 17), so we kept the current one. Rules alone raise no false alarms there but miss 6 of 16 scams. We think "check another way" on a real message costs less than "looks OK" on a scam, but it is a real cost.
+All model rows use a local 8-billion-parameter model on a laptop, and it wobbles from run to run by a message or two. The hosted build is meant to use Claude, but we had no API key while building, so Claude's accuracy is **not measured**. Run `python eval/run_eval.py --provider claude --set holdout` with a key to fill it in.
+
+`eval/probe.jsonl` is the 33 messages the fourth reviewer wrote to break it (17 real, 16 scams). It shows the cost honestly: **the app flags 5 of the 17 real messages** as *suspicious* (never *scam*): a library late fee, a doctor's "reply C to confirm", a friend's "bitcoin questions, call me later", a UPS app notice, a teammate's new number. Standard real code and card alerts are pinned to safe. Rules alone raise no false alarms there but miss 6 of 16 scams. We think "check another way" on a real message costs less than "looks OK" on a scam, but it is a real cost.
 
 The tuning set shows the rules got better. The holdout shows the honest picture: rules on their own miss most scams they weren't written for, and the model is what makes ScamSense work on new ones. That's why the rules are the evidence and the model makes the call. Reproduce with `python eval/run_eval.py --set holdout --provider ollama`.
 

@@ -113,7 +113,8 @@ def decide(text, a, model):
         v, used = rules, "rules (model unavailable)"
     v = v.model_copy(update={"scam_type": _readable(v.scam_type)})
     kinds = {f["kind"] for f in a["findings"]}
-    if v.risk != "safe" and rules.risk == "safe" and not a["findings"] and all(l["url"].isupper() for l in a["links"]) \
+    # an expiry or a company name is part of every real code text; anything else the rules found isn't
+    if v.risk != "safe" and rules.risk == "safe" and kinds <= {"urgency", "impersonation"} and all(l["url"].isupper() for l in a["links"]) \
             and _real_alert(text):
         v, used = rules, used + " (overruled: a standard real code or card alert)"
     return _enough_steps(_within_one_level(v, rules, kinds), rules), used
