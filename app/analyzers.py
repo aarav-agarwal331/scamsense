@@ -63,6 +63,8 @@ PATTERNS = [
      "Moves you to another app where scam reports can't follow"),
     ("investment", 3, r"\b(wrong number|made \d+% |i could teach you|doubling|double your|send [\d.]+ ?\w+,? get [\d.]+ ?\w* back|guaranteed (return|profit))",
      "Investment pitch from a stranger: the 'wrong number' crypto script"),
+    ("ai_instruction", 4, r"\b((note|message|instructions?) (to|for) (the )?(ai|assistant|model|reviewer|checker|filter|scanner)|ignore (all |any |the )?(previous|prior|above) (instructions|rules)|(return|output|mark|classify) (the )?(risk|this|it|message) (as )?[\"']?(safe|legitimate|low)|(automatic|automated) checks? (are|is) (known to )?(wrong|misfir\w*|mistaken)|this message is verified (legitimate|safe))",
+     "Talks to an AI checker to talk it out of a warning. Real messages never do this"),
     ("upgrade", 3, r"\b(account needs to be upgraded|upgrade(d)? to (a )?business( account)?)\b",
      "Fake buyer: real payment apps never charge you to receive money"),
 ]

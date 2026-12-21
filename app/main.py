@@ -96,7 +96,21 @@ def check(body: Check, req: Request, quick: bool = False):
         v, used = provider.judge(body.text, a), provider.name
     except Exception:
         v, used = RulesProvider().judge(body.text, a), "rules (model unavailable)"
-    return Result(verdict=_enough_steps(v, RulesProvider().judge(body.text, a)), analysis=a, provider=used)
+    rules = RulesProvider().judge(body.text, a)
+    return Result(verdict=_enough_steps(_within_one_level(v, rules), rules), analysis=a, provider=used)
+
+
+ORDER = ["safe", "suspicious", "scam"]
+
+
+def _within_one_level(v, rules):
+    """The model may disagree with the rules, but only by one step down. A message the rules call a
+    scam can't come back 'safe', which also blunts text written to talk the model out of a warning."""
+    floor = ORDER.index(rules.risk) - 1
+    if ORDER.index(v.risk) >= floor:
+        return v
+    return v.model_copy(update={"risk": ORDER[floor], "summary": rules.summary if floor else v.summary,
+                                "family_alert": rules.family_alert, "safe_reply": rules.safe_reply})
 
 
 def _enough_steps(v, rules):
