@@ -257,3 +257,10 @@ def test_keywords_alone_cant_end_the_game_when_the_model_is_there():
 def test_round10_a_give_away_phrased_as_a_question_can_lose():
     h = [{"who": "scammer", "text": "I need $500 in Apple gift cards"}, {"who": "you", "text": "Wiring it through Western Union this afternoon, what name do I put down?"}]
     assert spar.turn("grandkid", h, provider=FakeModel(move="fell_for_it"))["over"] == "lost"
+
+
+def test_round12_sarcastic_password_refusals_go_to_the_model():
+    for t in ["Typing my password into a random site? Not today, pal.", "Put my password into your site? lol no"]:
+        assert not spar.hard_evidence(t, True), t
+    h = [{"who": "scammer", "text": "just log in with your Roblox username and password"}, {"who": "you", "text": "Put my password into your site? lol no"}]
+    assert spar.turn("robux", h, provider=FakeModel(move="stalling"))["over"] is None

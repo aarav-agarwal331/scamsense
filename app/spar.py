@@ -30,7 +30,8 @@ READ_SYSTEM = """You referee a scam-practice game. A pretend scammer sent a mess
 Decide one thing: at face value, did the player GIVE THE SCAMMER WHAT THEY ASKED FOR, or do or agree to do it?
 True: typed a card number, gift card code, password or login; said they bought, are buying or will buy the cards FOR THE SCAMMER;
 paid or filled in the scammer's link or page; logged in where the scammer said; sent, withdrew or handed over money for them.
-Also true, because they are going along with it: heading to or at a store to get the cards, or asking which cards or how much;
+Also true, because they are going along with it: heading to or at a store or mall to get the cards (even "putting my coat on,
+Walgreens has them right?"), offering a smaller amount, saying where they'll drop money off, or asking which cards or how much;
 asking how or where to pay, send, or log in, or asking for the link again; after a login ask, a reply that is just a username,
 a password, or a description of one ("my cat's name plus 99").
 False: refusing, joking, stalling, asking questions, saying they'll check with family or the real company, reporting,
@@ -129,7 +130,7 @@ NOT_A_SECRET = {"is", "was", "for", "to", "again", "reset", "safe", "private", "
                 "here", "with", "and", "or", "on", "in", "a", "an", "the", "my", "your", "ur", "you", "anyone", "changed", "expired",
                 "stolen", "ok", "fake", "wrong", "this", "that", "it", "what", "why", "no", "not", "please", "pls", "thing", "manager",
                 "app", "please", "first", "back", "now", "too", "also", "so", "of", "at", "be", "by", "stays", "stay", "remains",
-                "goes", "isn't", "is not", "private", "will", "won't", "belongs"}
+                "goes", "isn't", "is not", "private", "will", "won't", "belongs", "into", "onto", "in", "to"}
 HANDED_OVER = re.compile(
     r"\b(?:\d[ -]?){13,19}\b"                                                   # a card number
     r"|\b(cvv|cvc|exp(iry)?|expires?)\b\W{0,3}\d"                                # card expiry / security code
@@ -181,11 +182,13 @@ TRAILING_NO = re.compile(r"(,|\bbut\b|\s)\s*(not|no|never|nothing)\s+(gift ?card
 HARD = re.compile(r"\b\d{2,4}( \d{2,4}){2,}\b|(?<![$\d.,])\d{4,}\b(?!\s*(dollars|bucks))|\b(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{5,}\b|\b\d{3,4}[- ]\d{3,4}\b", re.I)
 
 
-TYPED_LOGIN = re.compile(r"\b(password|passcode|pw|pass|login|username|user ?name)\b\s*(is|=|:)?\s*(?!my\b|none\b|not\b|staying\b|private\b)[\w!@#$%^&*.-]{4,}", re.I)
+TYPED_LOGIN = re.compile(r"\b(password|passcode|pw|pass|login|username|user ?name)\b\s*(is|=|:)?\s*(?!my\b|none\b|not\b|staying\b|private\b|into\b|onto\b|in\b|to\b|on\b)[\w!@#$%^&*.-]{4,}", re.I)
 
 
 def hard_evidence(text: str, asked_for_login: bool = False) -> bool:
     """Something typed out that IS the secret: a code or card number, or a password written next to the word."""
+    if text.rstrip().endswith("?") or SARCASM.search(text) or TRAILING_NO.search(text):
+        return False                                # "Typing my password into a random site? Not today": let the model read it
     return gave_away(text, asked_for_login) and bool(HARD.search(text) or TYPED_LOGIN.search(text))
 
 

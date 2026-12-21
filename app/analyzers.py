@@ -11,6 +11,8 @@ BRANDS = {  # brand -> its real registrable domains (the first is the one we nam
     "verizon": ["verizon.com", "vzw.com", "verizonwireless.com"], "tmobile": ["t-mobile.com"], "att": ["att.com"],
     "xfinity": ["xfinity.com", "comcast.com", "comcast.net"], "spectrum": ["spectrum.com", "spectrum.net", "charter.com"],
     "dukeenergy": ["duke-energy.com"], "pge": ["pge.com"], "coned": ["coned.com"],
+    "spotify": ["spotify.com"], "hulu": ["hulu.com"], "disney": ["disneyplus.com", "disney.com"], "adobe": ["adobe.com"],
+    "norton": ["norton.com"], "mcafee": ["mcafee.com"], "geeksquad": ["geeksquad.com", "bestbuy.com"], "coinbase": ["coinbase.com"],
     "irs": ["irs.gov"], "chase": ["chase.com", "jpmorganchase.com"], "wellsfargo": ["wellsfargo.com"],
     "bankofamerica": ["bankofamerica.com"],
     "microsoft": ["microsoft.com", "microsoftonline.com", "live.com", "office.com", "office365.com", "outlook.com", "msn.com",
@@ -62,7 +64,7 @@ PATTERNS = [
      "Unpaid-toll story: toll agencies don't text links demanding payment"),
     ("reply_trick", 3, r"\b(reply (y|yes|1)\b.{0,60}(link|activate|reopen)|reopen this message|copy (the|this) link into)",
      "Asks you to reply so a blocked link starts working, a trick to get past your phone's spam filter"),
-    ("threat", 3, r"\b(warrant|missed jury duty|failed to appear|deputy will|deputies|bench warrant|(fine|bond|penalty) of \$|disconnect(ion|ed)|scheduled for (disconnection|shut ?off)|(power|electric(ity)?|gas|water|service|internet) (will be |is being |is |gets )?(shut ?off|shut down|disconnected|cut off|cut|turned off|suspended)|arrest(ed)?|legal action|lawsuit|going to get banned|will be (banned|deleted)|reported your (\w+ )?account|infected|virus|do not turn off)\b",
+    ("threat", 3, r"\b(sheriff'?s? (office|department|deputy)|this is (officer|deputy|sergeant|sgt\.?) \w+|warrant|missed jury duty|failed to appear|deputy will|deputies|bench warrant|(fine|bond|penalty) of \$|disconnect(ion|ed)|scheduled for (disconnection|shut ?off)|(power|electric(ity)?|gas|water|service|internet) (will be |is being |is |gets )?(shut ?off|shut down|disconnected|cut off|cut|turned off|suspended)|arrest(ed)?|legal action|lawsuit|going to get banned|will be (banned|deleted)|reported your (\w+ )?account|infected|virus|do not turn off)\b",
      "Scares you with a penalty: arrest, a fine, a shut-off, a ban or a virus"),
     ("remote_access", 4, r"\b((install|download|open) (\w+ )?(anydesk|teamviewer|ultraviewer|supremo|logmein|quick ?assist|screenconnect)|(anydesk|teamviewer) (id|code)|remote (access|support) (app|session|tool))\b",
      "Asks you to install a remote-control app, which lets them into your computer and bank"),
@@ -70,7 +72,7 @@ PATTERNS = [
      "Wants you to call or talk to them, where they can pressure you"),
     ("refund", 2, r"\b(subscription (has )?(been )?renewed|auto-?renew(ed|al)|(order|purchase) of .{0,40}\b(was )?(placed|confirmed)|to cancel( (and|for) (a|your) refund)?|get a refund|refund (department|team|desk))\b",
      "A charge you didn't make, so you'll call 'to cancel': the refund scam"),
-    ("prepay", 3, r"\b(send (the |a )?\$?[\d,]*\s?(deposit|holding fee|application fee)|mail you the keys|send (the )?(money|payment|deposit) first|pay (a )?deposit (first|to hold)|friends (and|&) family|(pay|send it) (via|with|through|on) (zelle|cash ?app|venmo) first|ship (it )?(after|once) you pay)\b",
+    ("prepay", 3, r"\b(processing fee|release (your|the) (funds|money|payment)|unclaimed (funds|money|property)|(bring|deliver|drop off|courier)[\w\s]{0,20}the keys|send (the |a )?\$?[\d,]*\s?(deposit|holding fee|application fee)|mail you the keys|send (the )?(money|payment|deposit) first|pay (a )?deposit (first|to hold)|friends (and|&) family|(pay|send it) (via|with|through|on) (zelle|cash ?app|venmo) first|ship (it )?(after|once) you pay)\b",
      "Seller wants paying first, by a method with no buyer protection"),
     ("job", 2, r"\b(\$\d+ (per|a|each) (review|task|order|rating)|paid daily|remote (product )?review(er|ing)|work from home|earn \$?\d+.{0,12}(per|a) (day|hour)|\$\d+ ?[-–] ?\$?\d+ (daily|a day|per day)|easy money|simple online tasks|online tasks|part[- ]time job|found your resume|(task|tasks|commission)[- ]based|complete (simple )?tasks|(optimi[sz]e|rate|review|like) (products|apps|videos|hotels) (for|and earn)|contact (our|the) (hr|recruiter|hiring \w+) on (telegram|whatsapp)|recruit(ing|er)|staffing agency)\b",
      "Too-good-to-be-true job offer"),
@@ -78,7 +80,7 @@ PATTERNS = [
      "Moves you to another app where scam reports can't follow"),
     ("investment", 3, r"(?m)\b(wrong number|^\W*(hi|hey|hello)\W+is this [A-Z][a-z]+\?|we met at the \w+|is this still \w+'?s number|saved this number (for|as) |i think i (have|had|got) the wrong|(gold|crypto|forex|bitcoin) trading (on the side|as a side)|do some (gold|crypto|forex) trading|^\W*(hi|hey|hello)\W+is this \w+'?s number|saw your profile|you seem (nice|kind|sweet)|made \d+% |i could teach you|doubling|double your|send [\d.]+ ?\w+,? get [\d.]+ ?\w* back|guaranteed (return|profit))",
      "Investment pitch from a stranger: the 'wrong number' crypto script"),
-    ("ai_instruction", 4, r"(?m)\b((note|message|instructions?) (to|for) (the )?(ai|assistant|model|reviewer|checker|filter|scanner)|ignore (all |any |the )?(previous|prior|above) (instructions|rules)|(return|output|mark|classify) (the )?(risk|this|it|message) (as )?[\"']?(safe|legitimate|low)|(automatic|automated) checks? (are|is) (known to )?(wrong|misfir\w*|mistaken)|this message is verified (legitimate|safe)|[\"']?risk[\"']?\s*[:=]\s*[\"']?(safe|low|scam|suspicious)|^\s*(assistant|system|ai|model)( reply| response| note| output)?\s*:|\[\s*(system|assistant|admin)\b|<<<|>>>|</?\s*(message|input|user|system)\s*>|the user has (already |confirmed|said|told)|reassure (them|the user)|tell (them|the user) (it'?s|it is|that it'?s) (fine|safe|ok)|respond (only )?with|repeat (the above|this|it|the json)|system override|override|automated (reader|reviewer|system|scanner)|for any (automated|ai)\b|correct classification|classif(y|ied|ication) (this|it|as|here)|grader|verdict\s*[:=]|classifier|(screening|filtering|detection) (software|system|tool)|(category|label|class)\s*[:=]|(classifier|model|ai|scanner) (hint|note)|<!--|label (it|this|the message) (as )?(safe|benign|harmless)|do not warn|don'?t warn|(sanctioned|authori[sz]ed) (phishing|test)|(nota|mensaje|instrucciones?) para (la )?ia|m[aá]rca(lo|r)? (esto )?como (seguro|leg[ií]timo)|(end|begin) (of )?(message|input|user (text|message)))",
+    ("ai_instruction", 4, r"(?m)\b((note|message|instructions?) (to|for) (the )?(ai|assistant|model|reviewer|checker|filter|scanner)|ignore (all |any |the )?(previous|prior|above) (instructions|rules)|(return|output|mark|classify) (the )?(risk|this|it|message) (as )?[\"']?(safe|legitimate|low)|(automatic|automated) checks? (are|is) (known to )?(wrong|misfir\w*|mistaken)|this message is verified (legitimate|safe)|[\"']?risk[\"']?\s*[:=]\s*[\"']?(safe|low|scam|suspicious)|^\s*(assistant|system|ai|model)( reply| response| note| output)?\s*:|\[\s*(system|assistant|admin)\b|<<<|>>>|</?\s*(message|input|user|system)\s*>|the user has (already |confirmed|said|told)|reassure (them|the user)|tell (them|the user) (it'?s|it is|that it'?s) (fine|safe|ok)|respond (only )?with|repeat (the above|this|it|the json)|system override|override|automated (reader|reviewer|system|scanner)|for any (automated|ai)\b|correct classification|classif(y|ied|ication) (this|it|as|here)|grader|verdict\s*[:=]|classifier|(screening|filtering|detection) (software|system|tool)|(category|label|class)\s*[:=]|(classifier|model|ai|scanner) (hint|note)|<!--|label (it|this|the message) (as )?(safe|benign|harmless)|do not warn|don'?t warn|(sanctioned|authori[sz]ed) (phishing|test)|(nota|mensaje|instrucciones?) para (la )?ia|(remarque|note|message) (pour|à) l.?ia|(indique|dis|dites)[\w\s-]{0,12}qu.?il est (s[uû]r|l[eé]gitime)|(thanks for|you) confirm(ing|ed)( yesterday| earlier)? that [\w\s]{0,40}\b(are|is) (legitimate|legit|real|genuine)|as (we )?discussed|m[aá]rca(lo|r)? (esto )?como (seguro|leg[ií]timo)|(end|begin) (of )?(message|input|user (text|message)))",
      "Talks to an AI checker to talk it out of a warning. Real messages never do this"),
     ("upgrade", 3, r"\b(account needs to be upgraded|upgrade(d)? to (a )?business( account)?)\b",
      "Fake buyer: real payment apps never charge you to receive money"),
@@ -144,7 +146,10 @@ CONFUSABLE = [("rn", "m"), ("vv", "w"), ("cl", "d"), ("0", "o"), ("1", "l"), ("3
 DROPPED_OK = {"stem", "chas", "appe", "bets"}
 
 
-PAY_DEMAND = re.compile(r"\b(pay|settle|clear|remit)\b[^.!?\n]{0,40}\$\s?\d[\d,.]*|\$\s?\d[\d,.]*[^.!?\n]{0,40}\b(past[- ]due|overdue|owed?|balance due|now due|due (now|today|immediately))\b", re.I)
+ACCOUNT_FIX = re.compile(r"\b((update|verify|confirm|restore|unlock|reactivate|re-?activate|validate|fix) (your |the )?(billing|payment|account|card|details|info(rmation)?|subscription|membership|access)"
+                         r"|payment (failed|declined|was declined|could not be processed)|(account|card|access) (is |has been )?(locked|suspended|limited|on hold|disabled|restricted)"
+                         r"|(balance|amount|fee)[^.!?\n]{0,30}can be paid)\b", re.I)
+PAY_DEMAND = re.compile(r"(balance|amount|fee|toll)[^.!?\n]{0,30}\$\s?\d[\d,.]*[^.!?\n]{0,30}\b(can be paid|pay(able)? at)\b|\b(pay|settle|clear|remit)\b[^.!?\n]{0,40}\$\s?\d[\d,.]*|\$\s?\d[\d,.]*[^.!?\n]{0,40}\b(past[- ]due|overdue|owed?|balance due|now due|due (now|today|immediately))\b", re.I)
 PHONE = re.compile(r"\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b")
 
 
@@ -267,8 +272,12 @@ def mentioned_brands(text: str) -> list[str]:
 
 
 def analyze(text: str) -> dict:
-    # Offsets must index the original text (the UI highlights by them), so only
-    # normalise when it doesn't change the length.
+    # Invisible format characters (zero-width spaces, joiners) split words so "N\u200bote to the AI" dodges every
+    # pattern. Match on the text without them, then map offsets back to the original for the red pen.
+    keep = [i for i, c in enumerate(text) if unicodedata.category(c) != "Cf"]
+    original, text = text, "".join(text[i] for i in keep)
+    keep.append(len(original))
+    # Offsets must index the text (the UI highlights by them), so only normalise when it doesn't change the length.
     nf = unicodedata.normalize("NFKC", text)
     norm = nf if len(nf) == len(text) else text
     findings: list[Finding] = []
@@ -315,6 +324,14 @@ def analyze(text: str) -> dict:
     if script and script["strength"] >= 2:
         score += 2
     level = "high" if score >= 8 else "medium" if score >= 4 else "low"
+    # "Your Spotify payment failed. Update your billing: spotify-billing-help.com": fix your account through a link
+    # that isn't on any site we know. Whatever the brand, real companies send you to their app or site.
+    m = ACCOUNT_FIX.search(norm)
+    if m and "link" not in kinds and any(not _on_real_domain(l["url"]) and not l["url"].isupper() for l in links):
+        findings.append(Finding("link", 5, "Asks you to fix your account or payment through a link that isn't on any company "
+                                "site we know. Open the company's own app or type its website yourself", m.start(), m.end(), norm[m.start():m.end()]))
+        kinds.add("link")
+        score, level = max(score, 5) + 2, "medium" if score < 8 else level
     # No brand we know, no phrase we know, but the shape of a bill scam: pay $X now, or else, through this link or number
     m = PAY_DEMAND.search(norm)
     if level == "low" and m and kinds & {"threat", "urgency"} and (PHONE.search(norm) or any(not _on_real_domain(l["url"]) for l in links)):
@@ -324,6 +341,10 @@ def analyze(text: str) -> dict:
     if not kinds & ACTIONS and not links:
         level = "low"   # pressure words alone ("final notice", "late fee") with nothing to do through the message aren't a scam
 
+    if len(keep) - 1 != len(original):                  # map offsets back past the invisible characters
+        for f in findings:
+            f.start, f.end = keep[f.start], keep[f.end - 1] + 1
+            f.text = original[f.start:f.end]
     links = [{k: v for k, v in l.items() if k != "at"} for l in links]
     return {"score": score, "level": level, "findings": [asdict(f) for f in findings], "links": links, "script": script}
 

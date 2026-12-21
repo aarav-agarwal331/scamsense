@@ -85,7 +85,7 @@ uvicorn app.main:app --reload    # open http://localhost:8000
 ```
 Force a mode with `SCAMSENSE_PROVIDER=claude|ollama|rules`. Turn off the domain-age lookup with `SCAMSENSE_RDAP=0`.
 
-Tests: `pytest -q` (145 Python tests) and `node --test tests/js` (10 JS tests for the red-pen geometry and sparring score).
+Tests: `pytest -q` (152 Python tests) and `node --test tests/js` (10 JS tests for the red-pen geometry and sparring score).
 
 Live demo: **https://genhacks-scamsense.vercel.app** (rules-only for now: no AI key is set there yet, and the page says so).
 

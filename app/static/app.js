@@ -19,8 +19,11 @@ fetch("/api/health").then(r => r.json()).then(h => {
   $("provider").textContent = h.provider === "rules" ? "No AI model connected: verdicts come from our rule checks only." : `Verdicts written by ${h.provider}, from our rule checks.`;
 });
 
-document.querySelectorAll(".chip[data-ex]").forEach(b => b.onclick = () => { $("msg").value = EXAMPLES[+b.dataset.ex]; checkText(); });
+// on a phone the samples sit below the result: bring the inked message into view
+const toPhone = () => { if (matchMedia("(max-width: 860px)").matches) document.querySelector(".phone").scrollIntoView({ behavior: "smooth", block: "start" }); };
+document.querySelectorAll(".chip[data-ex]").forEach(b => b.onclick = () => { $("msg").value = EXAMPLES[+b.dataset.ex]; toPhone(); checkText(); });
 document.querySelectorAll(".chip[data-shot]").forEach(b => b.onclick = async () => {
+  toPhone();
   const blob = await (await fetch(`samples/${b.dataset.shot}.png`)).blob();
   checkImage(blob);
 });

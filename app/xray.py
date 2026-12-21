@@ -267,7 +267,7 @@ def _fetch(url: str, ip: str, host: str, transport=None, deadline=0.0) -> tuple:
 def xray(url: str, transport=None, resolver=socket.getaddrinfo, age_fetch=None) -> dict:
     url = url.strip()
     if not re.match(r"^[a-z][a-z0-9+.-]*:", url, re.I):
-        url = "http://" + url
+        url = "https://" + url      # typed without a scheme: don't blame the link for an http:// we added ourselves
     hops, page, deadline = [], None, time.monotonic() + BUDGET_S
     current, how = url, "start"
     for _ in range(MAX_HOPS + 1):

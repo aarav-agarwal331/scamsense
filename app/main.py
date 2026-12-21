@@ -177,7 +177,8 @@ SAYS_SCAM = re.compile(r"\b(is|looks like|appears to be|likely|probably) (a |an 
 # Only used when the rules found nothing and there's no link or phone number to act on.
 REAL_ALERT = [re.compile(r"\b\d{4,8}\b", re.I), re.compile(r"\b(code|otp|passcode|pin)\b", re.I),
               re.compile(r"\b(never|don'?t|do not) share\b|\bdidn'?t request\b|\bexpires? in\b", re.I)]
-CARD_ALERT = re.compile(r"\b(call|contact us at) the number on the back of your (debit |credit )?card\b|\bin (the|our) official app\b", re.I)
+CARD_ALERT = re.compile(r"\b(call|contact us at) the number on the back of your (debit |credit )?card\b|\bin (the|our) official app\b"
+                        r"|\bif (this|it) (wasn'?t|was not) you\b[^.]{0,30}\bopen (the|your) \w+ app\b", re.I)
 PHONE = re.compile(r"\+?1?[-. (]*\d{3}[-. )]*\d{3}[-. ]\d{4}")
 
 
@@ -197,7 +198,11 @@ def _ordinary(text, kinds, links):
     own = lambda l: l["url"].isupper() or _on_real_domain(l["url"].lstrip("@"))     # BESTBUY.COM, @apple.com #482915
     if kinds <= {"urgency", "impersonation"} and all(own(l) for l in links) and (_real_alert(text) or FRAUD_CHECK.search(text)):
         return True
-    if kinds <= {"urgency"} and not links and not ASKS.search(text) and not re.search(r"\b(reply|call|text|click|tap|confirm|verify)\b", text, re.I):
+    # "You sold 0.01 BTC… if this wasn't you, open the Coinbase app": a receipt naming a coin, sending you to your own app
+    if kinds <= {"urgency", "impersonation", "payment"} and not links and CARD_ALERT.search(text) \
+            and not re.search(r"(?i)\b(send|pay|buy|wire|transfer|deposit|gift ?cards?)\b", text):
+        return True
+    if kinds == {"urgency"} and not links and not ASKS.search(text) and not re.search(r"\b(reply|call|text|click|tap|confirm|verify)\b", text, re.I):
         return True                                   # "I'll drop your package by tonight!": hurry, but nothing asked of you
     if not links and not kinds and OPT_OUT.search(text) and not re.search(r"\$|\bcode\b|\bverify\b|\bconfirm\b", text, re.I):
         return True
