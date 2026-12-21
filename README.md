@@ -1,5 +1,7 @@
 # ScamSense
 
+**Try it: https://genhacks-scamsense.vercel.app**
+
 **Paste a weird text, or drop the screenshot. ScamSense marks up the scam in red pen, the way a teacher marks homework, tells you in plain words what to do instead, and lets you practise on an AI scammer before a real one finds you.**
 
 v2.0 was built during the *checkpoint x lineage* week: **[PATCH_NOTES.md](PATCH_NOTES.md)** has the full v1 → v2 changelog with before/after screenshots.
@@ -85,7 +87,9 @@ Force a mode with `SCAMSENSE_PROVIDER=claude|ollama|rules`. Turn off the domain-
 
 Tests: `pytest -q` (132 Python tests) and `node --test tests/js` (10 JS tests for the red-pen geometry and sparring score).
 
-Deploy: `vercel deploy` (config in `vercel.json`, set `ANTHROPIC_API_KEY` in the project's environment), or `docker build -t scamsense . && docker run -p 8000:8000 scamsense`.
+Live demo: **https://genhacks-scamsense.vercel.app** (rules-only for now: no AI key is set there yet, and the page says so).
+
+Deploy: `vercel deploy` (Vercel runs `app/main.py` as a FastAPI app; dependencies come from `pyproject.toml`; set `ANTHROPIC_API_KEY` in the project's environment to turn on Claude), or `docker build -t scamsense . && docker run -p 8000:8000 scamsense`.
 
 ## Built with
 Python, FastAPI, Pydantic, httpx, tesseract.js, vanilla JS/CSS/SVG, Anthropic Claude API, Ollama.

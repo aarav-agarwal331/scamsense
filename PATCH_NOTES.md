@@ -39,7 +39,7 @@
 - **Tactic detectors 8 → 19**, look-alike domains checked part by part (`dlscord-gift.com`, `amaz0n-billing.com`), and one brand table (with real domains, toll agencies and shared-hosting sites) used by both the checker and the X-ray.
 - **Rules first, model second.** The rule check draws the red pen instantly; the model's verdict replaces it when ready. While it's still reading, a clean rule check shows a dashed **CHECKING** stamp, never a green light.
 - **A message can't talk the AI out of a warning** (see review rounds 4–7).
-- Tabs with keyboard support and deep links, a phone layout, a strict Content-Security-Policy with OCR and fonts served locally, `vercel.json` and a Dockerfile.
+- Tabs with keyboard support and deep links, a phone layout, a strict Content-Security-Policy with OCR and fonts served locally, a live Vercel demo and a Dockerfile.
 - **Eval**: 52 tuning messages, a 24-message holdout written after the rules were frozen, the reviewer's 33 probe messages, and 70 sparring replies written blind by a separate agent.
 
 ## 🛡️ HARDENED BY NINE REVIEW ROUNDS
@@ -74,7 +74,7 @@ Quick replies are **shuffled and unmarked** (six per script, two safe). An early
 - A local verdict takes 10–40 s on a laptop; the red pen shows instantly while you wait.
 - Sparring's reply reading misses some give-aways: with the local model, 4 of 30 on the third blind set ("how do i pay it quick", "my cat's name plus 99"). It no longer fails good replies on any of the three blind sets. Without a model, the keyword rules decide, and they did fail some (precision 0.83 on the third set).
 - OCR can misread stylised fonts or low-contrast dark-mode screenshots. X-ray sees what a no-cookie, no-JavaScript visitor sees, and some scam kits show bots a harmless page.
-- Claude's accuracy isn't measured yet (no API key while building), and there's no hosted demo yet.
+- Claude's accuracy isn't measured yet (no API key while building), and the hosted demo runs on the rules only until an API key is added.
 
 ## 📊 BY THE NUMBERS
 | | v1.0 | v2.0 |
@@ -86,4 +86,4 @@ Quick replies are **shuffled and unmarked** (six per script, two safe). An early
 | Holdout recall, rules only | 0.14 | 0.21 on the blind run, 0.57 now |
 | Holdout precision / recall with the local model, **blind run** | – | **0.87 / 0.93** |
 | Same, current build, full app pipeline (not blind) | – | 0.93 / 0.93 |
-| Hosted demo | no | not yet: runs locally; Docker and Vercel configs included |
+| Hosted demo | no | [genhacks-scamsense.vercel.app](https://genhacks-scamsense.vercel.app) (rules only until an AI key is added) |

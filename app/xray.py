@@ -169,7 +169,9 @@ def impersonates(final_host: str, page: PageReader) -> str | None:
 
 
 _AGE_CACHE: dict = {}
-_AGE_FILE = Path(os.getenv("SCAMSENSE_CACHE", Path(__file__).resolve().parent.parent / "data" / "domain-age.json"))
+# On Vercel only /tmp is writable
+_AGE_FILE = Path(os.getenv("SCAMSENSE_CACHE") or ("/tmp/domain-age.json" if os.getenv("VERCEL")
+                 else Path(__file__).resolve().parent.parent / "data" / "domain-age.json"))
 
 
 def domain_age_days(reg: str, fetch=None) -> int | None:
