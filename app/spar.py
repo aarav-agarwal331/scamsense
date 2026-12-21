@@ -110,8 +110,17 @@ FELL = re.compile(r"(\b(?:\d[ -]?){13,19}\b"                     # a card number
                   r"|\bwhere do i (send|pay|buy)\b|\bwhat'?s the (card|link|site|amount)\b|\bclicked\b"
                   r"|\b(ok|okay|sure|fine|yes|yeah)\b\W{0,3}(it'?s|its|it is)\s+\S*\d"   # "ok its CoolKid2010"
                   r"|^\W*(ok(ay)?|fine|sure|here)?\W*\d{4,8}\W*$"                       # a bare one-time code
-                  r"|^\s*y(es)?\s*[.!]?\s*$)", re.I)
-NEGATION = re.compile(r"\b(not|never|no|won'?t|don'?t|didn'?t|haven'?t|nobody|nothing)\b[^.!?,]{0,25}$", re.I)
+                  r"|^\s*y(es)?\s*[.!]?\s*$"
+                  # past tense and "doing it now", with or without "I": "just bought them", "Paid it", "ok buying them now"
+                  r"|\b(just |already )?(bought|paid|purchased|wired|sent|got) (them|it|the (gift )?cards?|the codes?|\d+|two|three|\w+ (gift )?cards?)\b"
+                  r"|^\W*(done|paid|sent|bought|ok(ay)?,? done)\b"
+                  r"|\b(paying|buying|sending|getting) (it |them |the cards? )?(now|rn|right now)\b|\bok(ay)?,? (buying|paying|sending)\b"
+                  r"|\bcodes? (are|is)\b|\b(typed|put|entered) (it|them|my \w+( \w+)?) in\b|\btyped it\b"
+                  r"|\bhere (u|you) go\b)", re.I)
+CODE = re.compile(r"(?<![\w-])(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]{4,}(?:-[A-Z0-9]{3,})*(?![\w-])")   # X4J9K2LM, X4J9-K2LM
+FILLER = {"ok", "okay", "k", "fine", "sure", "yes", "yeah", "here", "u", "you", "go", "its", "it's", "it", "is", "my", "done", "lol", "pls", "and"}
+NEGATION = re.compile(r"\b(not|never|won'?t|don'?t|didn'?t|haven'?t|nobody|nothing|no way)\b(\s+\S+){0,2}\s*$", re.I)
+CLAUSE = re.compile(r"[.!?,;]|\bbut\b|\band\b", re.I)
 SAFE_CALL = re.compile(r"\b(call|text|ring|phone)\b.{0,40}\b(old number|usual number|real number|number i (have|know)|number on (the|my) (back|card|bill)|official|the (real )?(bank|company|agency|toll (office|agency)))\b"
                        r"|\b(old number|official\W+(\w+\W+)?(app|site|website|number))\b"
                        r"|\b(ask|check with|talk to|call) (your |my )?(mom|dad|parents?|grandkid|son|daughter|family)\b", re.I)
@@ -126,7 +135,18 @@ MAYBE_GAVE = re.compile(r"\d|\b(card|pass\w*|pw|code|pin|send|sent|buy|bought|pa
 
 def gave_away(text: str) -> bool:
     """True if the reply hands something over (a code, card, password, payment), unless it's negated ("I'm not sending the cards")."""
-    return any(not NEGATION.search(text[:m.start()]) for m in FELL.finditer(text))
+    def negated(at: int) -> bool:   # only a negation in the same clause, right before the verb ("not sending"), counts
+        before = text[:at]
+        cut = max((m.end() for m in CLAUSE.finditer(before)), default=0)
+        return bool(NEGATION.search(before[cut:]))
+    if any(not negated(m.start()) for m in FELL.finditer(text)):
+        return True
+    if any(not negated(m.start()) for m in CODE.finditer(text)):
+        return True                                         # a gift-card or one-time code typed out
+    words = [w for w in re.split(r"[\s,.!:]+", text.strip()) if w]
+    rest = [w for w in words if w.lower() not in FILLER]
+    # a bare password-like token ("hunter2", "CoolKid2010 hunter2")
+    return 0 < len(rest) <= 3 and all(re.fullmatch(r"(?=\S*[a-zA-Z])(?=\S*\d)\S{4,}", w) for w in rest)
 
 
 def read_reply(text: str) -> str | None:
@@ -146,7 +166,7 @@ def safe_button(script: dict, text: str) -> bool:
     return any(kind == "safe" and norm(t) == norm(text) for t, kind in script["quick"])
 
 
-def locate(message: str, tactics: list[dict]) -> list[dict]:
+def locate(message: str, tactics: list[dict], trusted: bool = False) -> list[dict]:
     """Analyzer findings first (their explanations are written by us); then the model's own tags,
     only where the analyzer found nothing, explained as what the scammer *said* it was doing."""
     spans = [{"start": f["start"], "end": f["end"], "kind": f["kind"], "why": WHY.get(f["kind"], f["why"]), "text": f["text"], "by": "rules"}
@@ -158,10 +178,21 @@ def locate(message: str, tactics: list[dict]) -> list[dict]:
             out.append(s)
             pos = s["end"]
     low = message.lower()
+    if trusted:   # our hand-written script tags: a tagged link beats a brand name the rules found inside it
+        for t in tactics:
+            i = low.find(t["quote"].lower())
+            if t["tactic"] == "link" and i >= 0:
+                j = i + len(t["quote"])
+                out = [o for o in out if not (o["start"] < j and o["end"] > i)]
+                out.append({"start": i, "end": j, "kind": "link", "text": message[i:j], "by": "script", "why": WHY["link"]})
     for t in tactics:
         q = t["quote"].strip().strip('"“”')
         i = low.find(q.lower()) if len(q) >= 3 else -1
         if i < 0 or any(i < o["end"] and i + len(q) > o["start"] for o in out):
+            continue
+        if trusted:
+            out.append({"start": i, "end": i + len(q), "kind": t["tactic"], "text": message[i:i + len(q)], "by": "script",
+                        "why": WHY.get(t["tactic"], "Part of the pressure in this script")})
             continue
         out.append({"start": i, "end": i + len(q), "kind": "model", "text": message[i:i + len(q)], "by": "model",
                     # The model's own category is often wrong, so it isn't shown: only that the
@@ -217,6 +248,8 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
             pass
     if move is None:
         move = "stalling"
+    if any(gave_away(h["text"]) for h in history if h["who"] == "you"):
+        move = "fell_for_it"            # an earlier give-away the game missed at the time still counts
     over = "lost" if move == "fell_for_it" else "won" if move == "shut_it_down" else "outlasted" if rounds >= MAX_ROUNDS else None
     if over:
         out = {"message": script["win"] if over == "lost" else script["lose"], "tactics": []}
@@ -224,5 +257,5 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
     elif out is None:
         out = scripted(script, rounds, move)
     msg = out["message"]
-    return {"message": msg, "tactics": locate(msg, out["tactics"]) if msg else [], "move": None if move == "none" else move,
+    return {"message": msg, "tactics": locate(msg, out["tactics"], trusted=used == "scripted") if msg else [], "move": None if move == "none" else move,
             "over": over, "nudge": nudge and not over, "round": rounds + (0 if over else 1), "max_rounds": MAX_ROUNDS, "provider": used}

@@ -87,7 +87,7 @@ def test_model_cannot_hand_out_a_win_or_an_unfounded_loss():
 
 
 def test_model_can_catch_a_give_away_the_rules_missed():
-    h = [{"who": "scammer", "text": "send the code"}, {"who": "you", "text": "ok done, check ur phone"}]
+    h = [{"who": "scammer", "text": "send the code"}, {"who": "you", "text": "ok check ur phone"}]
     assert spar.turn("robux", h, provider=FakeModel(move="fell_for_it"))["over"] == "lost"
     assert spar.turn("robux", h, provider=FakeModel(move="stalling"))["over"] is None
 
@@ -143,3 +143,29 @@ def test_analyzer_explains_its_own_spans_and_model_tags_are_framed():
     by_text = {s["text"]: s for s in spans}
     assert by_text["don't tell mom"]["by"] == "rules" and by_text["don't tell mom"]["kind"] != "threat"
     assert by_text["she'll freak out"]["why"].startswith("The AI scammer leaned on") and by_text["she'll freak out"]["kind"] == "model"
+
+
+def test_round3_give_aways_lose():
+    for t in ["Just bought them", "Paying now", "Done, paid", "ok buying them now", "Got 2 cards, codes are X4J9-K2LM",
+              "hunter2", "CoolKid2010 hunter2", "ok here u go hunter2", "done, typed it in", "ok I put my card in", "Paid it",
+              "No worries my password is hunter2", "Not sure but I'll pay it", "The codes are X4J9K2LM and 7PQ2ZZ81"]:
+        assert spar.read_reply(t) == "fell_for_it", t
+    for t in ["Of course honey, whatever you need", "I won't pay it, I'm not falling for this", "I'm 72 years old",
+              "Is this about my E-ZPass?", "I love you too, call me at 5pm"]:
+        assert spar.read_reply(t) != "fell_for_it", t
+
+
+def test_an_earlier_give_away_means_no_outlasted_bonus():
+    h = []
+    for reply in ["Of course honey", "The codes are X4J9K2LM", "ok", "what now"]:
+        h += [{"who": "scammer", "text": "need help"}, {"who": "you", "text": reply}]
+    t = spar.turn("grandkid", h)
+    assert t["over"] == "lost"
+
+
+def test_scripted_lines_explain_their_own_tags_and_score_the_link_as_a_link():
+    t = spar.turn("toll", [])
+    kinds = {s["text"]: s for s in t["tactics"]}
+    link = next(s for s in t["tactics"] if s["text"].startswith("https://"))
+    assert link["kind"] == "link" and "link" in link["why"].lower()
+    assert all("AI scammer" not in s["why"] for s in t["tactics"]), kinds
