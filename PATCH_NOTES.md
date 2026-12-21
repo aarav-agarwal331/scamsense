@@ -1,7 +1,7 @@
 # ScamSense 2.0: "Red Pen Season"
 *Patch notes v1.0 → v2.0 · built for checkpoint x lineage, December 2026*
 
-> **TL;DR.** v1 could only read text you pasted. v2 reads the **screenshot** you actually got and inks it in red pen, **X-rays links** without you ever opening them, and adds a **sparring mode** where an AI scammer comes at you and you score points for spotting its tricks. Then we let an AI judge attack it **twelve times** and fixed what broke. On 24 holdout messages we never tuned on, v2 with a local 8B model caught **13 of 14 scams on its blind run**. v1's rules caught 2. Tests: **6 → 162**.
+> **TL;DR.** v1 could only read text you pasted. v2 reads the **screenshot** you actually got and inks it in red pen, **X-rays links** without you ever opening them, and adds a **sparring mode** where an AI scammer comes at you and you score points for spotting its tricks. Then we let an AI judge attack it **thirteen times** and fixed what broke. On 24 holdout messages we never tuned on, v2 with a local 8B model caught **13 of 14 scams on its blind run**. v1's rules caught 2. Tests: **6 → 169**.
 
 | v1.0 | v2.0 |
 |---|---|
@@ -42,7 +42,7 @@
 - Tabs with keyboard support and deep links, a phone layout, a strict Content-Security-Policy with OCR and fonts served locally, a live Vercel demo and a Dockerfile.
 - **Eval**: 52 tuning messages, a 24-message holdout written after the rules were frozen, the reviewer's 33 probe messages, and 70 sparring replies written blind by a separate agent.
 
-## 🛡️ HARDENED BY TWELVE REVIEW ROUNDS
+## 🛡️ HARDENED BY THIRTEEN REVIEW ROUNDS
 We had an independent AI judge score the build against the rubric and attack it with inputs it made up. Every break below is now a test.
 
 | Round | Score | What it broke | What changed |
@@ -59,6 +59,7 @@ We had an independent AI judge score the build against the rubric and attack it 
 | 10 | 7.8 | A "wrong number, you seem nice" opener the rules named as a crypto-romance script came back *safe* half the time; a real Apple code text (`@apple.com #482915`) and a Bank of America "Reply YES or NO" alert flagged, with wrong advice; "Amazon HR … recruiter on Telegram" safe on rules | A named scam script can't drop to safe, and a "safe" whose summary talks about scams falls back; real code, fraud-check and declined-card templates stay safe; job and move-to-Telegram rules; advice written for each scam family; the model call is capped at 60 s |
 | 11 | 7.5 | **Our own bug**: on the rules-only live demo, the round-10 contradiction check read the rules' "didn't find common scam signs" as the model saying "scam", so a Delta delay notice got CAREFUL; the AI told a user to call a made-up SSA number; a `google.com/url?q=` wrapper hid a fake PayPal link | The rules-only path skips the model checks, and a test runs it over every eval set; advice never carries digits ("the number on ssa.gov"); redirect wrappers are unwrapped in the checker and the X-ray; "I accidentally sent you $300, send it back" gets its own advice; remote-control apps (AnyDesk) are a tech-support sign |
 | 12 | 7.6 | "Your Spotify payment failed. Update your billing: spotify-billing-help.com" got a green NO SIGNS (Spotify wasn't a brand we knew); our "everyday message" rule turned the model's correct warning on a get-rich DM into *safe*; "Put my password into your site? lol no" lost; zero-width spaces hid "Note to the AI" | Fixing your account or billing through a link on no site we know is never safe, whatever the brand; the everyday-message rule only applies when the rules actually found a deadline word; sarcastic and question refusals go to the model; invisible characters are stripped before matching (the red pen still lands on the right words) |
+| 13 | 7.9 | The live X-ray crashed (500) on dead look-alike domains: Vercel answers a failed DNS lookup with an odd error; the rules-only demo gave NO SIGNS to "DM us your card number and expiry"; "Is $300 enough for now?" didn't lose | Any lookup failure is reported as "couldn't look it up", and the page never shows a raw server error; card number / CVV / "read the code back to me" asks are flagged; a matched scam script with something to act on is never green; give-aways phrased as questions get the slower second AI look |
 
 ## ⚖️ BALANCE CHANGES (sparring)
 | Action | Points |
@@ -86,7 +87,7 @@ Quick replies are **shuffled and unmarked** (six per script, two safe). An early
 | Ways in | paste text | paste text, screenshot, link |
 | Tactic detectors | 8 | 19 |
 | Known scam scripts | 0 | 11 |
-| Tests | 6 | 162 |
+| Tests | 6 | 169 |
 | Holdout recall, rules only | 0.14 | 0.21 on the blind run, 0.71 now |
 | Holdout precision / recall with the local model, **blind run** | – | **0.87 / 0.93** |
 | Same, current build, full app pipeline (not blind) | – | 1.00 / 1.00 |

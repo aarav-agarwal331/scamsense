@@ -264,3 +264,9 @@ def test_round12_sarcastic_password_refusals_go_to_the_model():
         assert not spar.hard_evidence(t, True), t
     h = [{"who": "scammer", "text": "just log in with your Roblox username and password"}, {"who": "you", "text": "Put my password into your site? lol no"}]
     assert spar.turn("robux", h, provider=FakeModel(move="stalling"))["over"] is None
+
+
+def test_round13_question_shaped_give_aways():
+    assert spar.gave_away("How much do they cost? Is $300 enough for now?")
+    assert spar.gave_away("can you text me the page again? the first one didn't load")
+    assert not spar.gave_away("why would I send you the link again?")

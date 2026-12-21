@@ -68,6 +68,9 @@ def resolve_public(host: str, port: int, resolver=socket.getaddrinfo) -> str:
         infos = resolver(host, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror:
         raise Blocked("the domain doesn't exist (no DNS record)")
+    except OSError:
+        # Vercel's sandbox answers some failed lookups with EBUSY instead of "not found"
+        raise Blocked("we couldn't look the domain up (it may not exist any more); scam domains are often taken down fast, so this proves nothing")
     addrs = [ipaddress.ip_address(i[4][0].split("%")[0]) for i in infos]
     if not addrs:
         raise Blocked("the domain doesn't exist (no DNS record)")
@@ -295,6 +298,9 @@ def xray(url: str, transport=None, resolver=socket.getaddrinfo, age_fetch=None) 
             break
         except httpx.HTTPError as e:
             hop.end, hop.note = "error", _plain_error(e)
+            break
+        except OSError:
+            hop.end, hop.note = "error", "the connection failed before the site answered"
             break
         if 300 <= status < 400 and location:
             current, how = urljoin(current, location), "redirect"

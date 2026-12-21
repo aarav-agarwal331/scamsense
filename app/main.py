@@ -175,7 +175,7 @@ SAYS_SCAM = re.compile(r"\b(is|looks like|appears to be|likely|probably) (a |an 
 # Templates the small model keeps flagging even though they ask nothing of you through the message: a one-time
 # code that says not to share it, and a bank alert that sends you to the number on your own card.
 # Only used when the rules found nothing and there's no link or phone number to act on.
-REAL_ALERT = [re.compile(r"\b\d{4,8}\b", re.I), re.compile(r"\b(code|otp|passcode|pin)\b", re.I),
+REAL_ALERT = [re.compile(r"\b\d{4,8}\b|\b\d{3}[ -]\d{3}\b", re.I), re.compile(r"\b(code|otp|passcode|pin)\b", re.I),
               re.compile(r"\b(never|don'?t|do not) share\b|\bdidn'?t request\b|\bexpires? in\b", re.I)]
 CARD_ALERT = re.compile(r"\b(call|contact us at) the number on the back of your (debit |credit )?card\b|\bin (the|our) official app\b"
                         r"|\bif (this|it) (wasn'?t|was not) you\b[^.]{0,30}\bopen (the|your) \w+ app\b", re.I)
@@ -184,6 +184,7 @@ PHONE = re.compile(r"\+?1?[-. (]*\d{3}[-. )]*\d{3}[-. ]\d{4}")
 
 FRAUD_CHECK = re.compile(r"\b(did you (attempt|make|authori[sz]e)|was this you)\b[^?]{0,80}\?[^.]{0,40}\breply (yes|y)\b"
                          r"|\b(charge|purchase|transaction) of \$[\d,.]+ at [^.]{2,40} was (declined|approved|flagged)\. reply \d\b", re.I)
+CHANGED = re.compile(r"(?i)\b(password|email|phone number|sign-?in method)( address)? (was|has been) (changed|updated|reset)\b[^.]*\.[^.]{0,20}\bif this (was|wasn'?t) you\b")
 OPT_OUT = re.compile(r"\breply (stop|end|cancel)\b|\btext stop\b|\bstop to (opt|unsub|end|cancel)", re.I)
 NEW_NUMBER = re.compile(r"\b(new (number|phone|#)|changed my number|got a new phone)\b", re.I)
 ASKS = re.compile(r"\$|\d{4,}|\b(send|venmo|zelle|cash ?app|paypal|wire|money|card|cards|code|help me|trouble|emergency|urgent|hospital|jail|bail|"
@@ -196,7 +197,7 @@ def _ordinary(text, kinds, links):
     if PHONE.search(text) and not OPT_OUT.search(text):
         return False
     own = lambda l: l["url"].isupper() or _on_real_domain(l["url"].lstrip("@"))     # BESTBUY.COM, @apple.com #482915
-    if kinds <= {"urgency", "impersonation"} and all(own(l) for l in links) and (_real_alert(text) or FRAUD_CHECK.search(text)):
+    if kinds <= {"urgency", "impersonation"} and all(own(l) for l in links) and (_real_alert(text) or FRAUD_CHECK.search(text) or CHANGED.search(text)):
         return True
     # "You sold 0.01 BTC… if this wasn't you, open the Coinbase app": a receipt naming a coin, sending you to your own app
     if kinds <= {"urgency", "impersonation", "payment"} and not links and CARD_ALERT.search(text) \
@@ -249,7 +250,10 @@ class XrayIn(BaseModel):
 @app.post("/api/xray")
 def xray(body: XrayIn, req: Request):
     _rate_limit(req, 20, "xray")
-    return xr.xray(body.url)
+    try:
+        return xr.xray(body.url)
+    except Exception:
+        raise HTTPException(502, "We couldn't finish following that link. Don't open it; try again in a minute.")
 
 
 @app.get("/api/xray/sample")

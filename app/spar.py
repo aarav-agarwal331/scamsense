@@ -169,7 +169,7 @@ ACTED = re.compile(
     r"|\b(typed|put|entered) (it|them|my \w+( \w+)?) in\b|\btyped it\b|\bclicked (it|the link|on it|that|the button)\b|^\W*clicked\W*$"
     r"|\b(photos?|pics?|pictures?|selfie|id|license|screenshot)s? (are )?(attached|sent)\b|\bsent (the |my )?(photos?|pics?|id|license)\b"
     r"|^\s*y(es)?\s*[.!]?\s*$", re.I)
-ASKED_HOW = re.compile(r"\bhow (do|can|should) i (pay|send|buy|get the cards|log ?in)\b|\bwhere do i (send|pay|buy)\b"
+ASKED_HOW = re.compile(r"\b(is|would|will) \$?\d+ (be )?enough\b|\b(send|text|give|resend) (me )?(the|that|your) (link|page|site) again\b|\b(the )?(link|page|site) (didn'?t|isn'?t|won'?t|doesn'?t) (load|open|work)\w*\b.{0,40}\b(again|another|new)\b|\bhow (do|can|should) i (pay|send|buy|get the cards|log ?in)\b|\bwhere do i (send|pay|buy)\b"
                        r"|\bwhat do i (do|type|put|enter) (next|first|now)?\b|\bwhat do i type\b|\bwhich store\b|\bhow much do you need\b|\bcan i pay (by|with|on)\b"
                        r"|\bwhere('?s| is| can i)\b[^?]{0,30}\b(store|buy|get (them|the cards)|sells?)\b|\bwhich (store|cards|ones) (do )?(u|you)\b"
                        r"|\bwhat'?s the (card|link|site|amount)\b", re.I)
@@ -354,7 +354,7 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
         # Only something typed out that is the secret itself (a code, a card number) loses on the rules alone.
         try:
             prev = history[-2]["text"] if len(history) >= 2 and history[-2]["who"] == "scammer" else ""
-            if model_read(provider, prev, last_you, rules_say=move == "fell_for_it") and (not last_you.rstrip().endswith("?") or MAYBE_GAVE.search(last_you)):
+            if model_read(provider, prev, last_you, rules_say=move == "fell_for_it" or last_you.rstrip().endswith("?")) and (not last_you.rstrip().endswith("?") or MAYBE_GAVE.search(last_you)):
                 move = "fell_for_it"
             elif move == "fell_for_it":
                 move, used = "stalling", provider.name + " (overruled the keyword rules)"

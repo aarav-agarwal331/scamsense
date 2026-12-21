@@ -76,7 +76,7 @@ async function checkBoth(text, words) {
   if (mine !== ticket) return;
   $("notes").classList.remove("pending");
   await render(text, body, false, words, true);
-  $("provider").textContent = body.provider.startsWith("rules") ? "No AI model connected: verdicts come from our rule checks only." : `Verdict written by ${body.provider}, from our rule checks.`;
+  $("provider").textContent = body.provider.startsWith("rules") ? "No AI model connected: verdicts come from our rule checks only." : `Verdict by the AI (${body.provider}), checked against our rule checks.`;
 }
 
 async function checkText() {

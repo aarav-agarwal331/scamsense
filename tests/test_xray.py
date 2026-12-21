@@ -287,3 +287,12 @@ def test_round11_google_redirect_wrapper_is_unwrapped_without_fetching_it():
     r = xray("https://www.google.com/url?q=http://10.0.0.5/signin", resolver=lambda *a, **k: [(2, 1, 6, "", ("10.0.0.5", 80))])
     assert r["hops"][0]["how"] == "start" and r["hops"][1]["how"] == "unwrapped" and r["hops"][1]["end"] == "blocked"
     assert "redirect" in r["hops"][0]["warnings"][0]
+
+
+def test_round13_a_lookup_that_fails_oddly_is_reported_not_a_crash():
+    """Thirteenth judge: on Vercel, getaddrinfo raised OSError(EBUSY) for a dead look-alike domain and /api/xray returned 500."""
+    from app.xray import xray
+    def busy(*a, **k):
+        raise OSError(16, "Device or resource busy")
+    r = xray("paypa1-secure-login.com", resolver=busy)
+    assert r["hops"][0]["end"] == "blocked" and "couldn't look the domain up" in r["hops"][0]["note"]

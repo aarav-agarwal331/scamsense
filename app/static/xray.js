@@ -35,7 +35,8 @@ async function run(req) {
   $("chain").replaceChildren(el("li", "hop pending", "Following the link…"));
   $("xsigns").replaceChildren(); $("landing").hidden = true;
   try {
-    const r = await req, x = await r.json();
+    const r = await req;
+    const x = await r.json().catch(() => ({ detail: "Our server had trouble with that link. Don't open it; try again in a minute." }));
     if (!r.ok) throw new Error(typeof x.detail === "string" ? x.detail : "We couldn't X-ray that link.");
     await draw(x);
   } catch (e) { $("chain").replaceChildren(el("li", "hop pending", e.message)); }

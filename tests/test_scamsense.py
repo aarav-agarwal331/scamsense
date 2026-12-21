@@ -356,3 +356,17 @@ def test_round12_brand_app_alert_stays_safe(monkeypatch):
     _jumpy(monkeypatch)
     t = "Coinbase: You sold 0.01 BTC for $612.40. If this wasn't you, open the Coinbase app and lock your account."
     assert client.post("/api/check", json={"text": t}).json()["verdict"]["risk"] == "safe"
+
+
+@pytest.mark.parametrize("text", ["you won our giveaway!! DM us your card number and expiry so we can ship your prize, just covering shipping $4.99",
+                                  "Free V-Bucks generator 2026! log in with your Epic account here: vbucks-free-gen.com",
+                                  "I'll send you a verification code through Google, please read it back to me"])
+def test_round13_rules_only_never_green_on_card_or_code_asks(text):
+    assert client.post("/api/check?quick=1", json={"text": text}).json()["verdict"]["risk"] != "safe"
+
+
+@pytest.mark.parametrize("text", ["Your verification code for Instagram is 662 019. Don't share it with anyone.",
+                                  "Your Netflix password was changed. If this wasn't you, visit netflix.com/security right away."])
+def test_round13_real_notices_stay_safe(monkeypatch, text):
+    _jumpy(monkeypatch)
+    assert client.post("/api/check", json={"text": text}).json()["verdict"]["risk"] == "safe"
