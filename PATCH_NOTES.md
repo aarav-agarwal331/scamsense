@@ -73,7 +73,7 @@ Quick replies are **shuffled and unmarked** (six per script, two safe). An early
 
 ## 🐛 KNOWN ISSUES
 - **The rules alone miss new wording**: 4 of 14 holdout scams (they missed 11 of 14 when the holdout was first run). The model does the heavy lifting there, which is why a rules-only verdict says *no signs we know of*, never *safe*.
-- **The local model leans "suspicious"**: the app flags 5–6 of the reviewer's 17 real messages (none as *scam*). Standard real code and card alerts are pinned to safe; other ordinary messages can still get a *check another way*.
+- **The local model leans "suspicious"**: the app flags 5–7 of the reviewer's 17 real messages (none as *scam*). Standard real code and card alerts are pinned to safe; other ordinary messages can still get a *check another way*.
 - A local verdict takes 10–40 s on a laptop; the red pen shows instantly while you wait.
 - Sparring's reply reading misses some give-aways: with the local model, 4 of 30 on the third blind set ("how do i pay it quick", "my cat's name plus 99"). It no longer fails good replies on any of the three blind sets. Without a model, the keyword rules decide, and they did fail some (precision 0.83 on the third set).
 - The rules are a long list of patterns, extended every review round. Each round fixed the reviewer's exact wording, and the next reviewer found new wording that slipped through. That's why the model makes the call and the rules only set a floor under it.
@@ -89,5 +89,5 @@ Quick replies are **shuffled and unmarked** (six per script, two safe). An early
 | Tests | 6 | 162 |
 | Holdout recall, rules only | 0.14 | 0.21 on the blind run, 0.71 now |
 | Holdout precision / recall with the local model, **blind run** | – | **0.87 / 0.93** |
-| Same, current build, full app pipeline (not blind) | – | 0.93 / 0.93 |
+| Same, current build, full app pipeline (not blind) | – | 1.00 / 1.00 |
 | Hosted demo | no | [genhacks-scamsense.vercel.app](https://genhacks-scamsense.vercel.app) (rules only until an AI key is added) |
