@@ -88,7 +88,8 @@ class RulesProvider:
                 seen.add(f["kind"])
                 flags.append(f'{f["why"]}: "{f["text"]}"')
         todo = [self.ADVICE[k] for k in ("link", "payment", "secrets", "family") if k in seen] or \
-               ["If you're unsure, contact the sender through a number or website you already trust."]
+               ["If you're unsure, contact the sender through a number or website you already trust.",
+                "Never share a code, password or card number by text, even with someone who says they're from the company."]
         summary = {"scam": "This message has several signs of a scam. Don't act on it.",
                    "suspicious": "Some things in this message are worrying. Check it a different way before doing anything.",
                    "safe": "We didn't find common scam signs, but stay careful with links and money requests."}[risk]

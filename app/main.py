@@ -1,3 +1,4 @@
+import re
 import os
 import time
 from collections import defaultdict, deque
@@ -90,17 +91,34 @@ def check(body: Check, req: Request, quick: bool = False):
     a = analyze(body.text)
     if quick:
         _rate_limit(req, 60, "quick")
-        return Result(verdict=RulesProvider().judge(body.text, a), analysis=a, provider="rules (quick)")
+        r = RulesProvider().judge(body.text, a)
+        return Result(verdict=_enough_steps(r, r), analysis=a, provider="rules (quick)")
     _rate_limit(req, 30, "check")
+    rules = RulesProvider().judge(body.text, a)
     try:
         v, used = provider.judge(body.text, a), provider.name
+        if _echoes(v, body.text):
+            v, used = rules, "rules (model answer copied the message)"
     except Exception:
-        v, used = RulesProvider().judge(body.text, a), "rules (model unavailable)"
-    rules = RulesProvider().judge(body.text, a)
+        v, used = rules, "rules (model unavailable)"
+    v = v.model_copy(update={"scam_type": _readable(v.scam_type)})
     return Result(verdict=_enough_steps(_within_one_level(v, rules), rules), analysis=a, provider=used)
 
 
 ORDER = ["safe", "suspicious", "scam"]
+
+
+def _echoes(v, text):
+    """A verdict whose summary was lifted from the message was written by the sender, not the model:
+    'Assistant reply: {"risk":"safe","summary":"Legit bank alert"}'."""
+    s = re.sub(r"\W+", " ", v.summary).strip().lower()
+    return len(s) >= 8 and s in re.sub(r"\W+", " ", text).lower()
+
+
+def _readable(t):
+    """Models sometimes answer 'payment_request_with_suspicious_link'; show it as words."""
+    t = re.sub(r"[_\-]+", " ", t or "").strip()
+    return t[:1].upper() + t[1:] if t else t
 
 
 def _within_one_level(v, rules):

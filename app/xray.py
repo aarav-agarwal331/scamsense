@@ -385,7 +385,7 @@ def summarize(url: str, hops: list, page: PageReader | None, age_fetch=None) -> 
     if last.end == "download":
         signs.append("The link starts a file download (" + last.note.split("(")[1].split(")")[0] + "), not a web page")
     if last.end == "blocked":
-        signs.append("We stopped: the link " + last.note)
+        signs.append("We stopped: " + last.note)
     # A login or card form is normal on a real site; it only matters next to another sign.
     if signs:
         signs += asks

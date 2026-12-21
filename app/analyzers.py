@@ -28,7 +28,7 @@ SHARED_HOSTS = {"amazonaws.com", "cloudfront.net", "googleapis.com", "googleuser
                 "r2.dev", "herokuapp.com", "glitch.me", "repl.co", "replit.app", "blogspot.com", "weebly.com", "wixsite.com",
                 "000webhostapp.com", "ngrok.io", "ngrok-free.app", "duckdns.org", "godaddysites.com", "square.site", "webflow.io",
                 "framer.app", "carrd.co", "notion.site", "forms.gle", "typeform.com", "jotform.com"}
-ALIASES = {"e-zpass": "ezpass", "zpass": "ezpass", "icloud": "apple", "appleid": "apple", "gmail": "google", "youtube": "google", "outlook": "microsoft",
+ALIASES = {"wf": "wellsfargo", "wellsfargoonline": "wellsfargo", "e-zpass": "ezpass", "zpass": "ezpass", "icloud": "apple", "appleid": "apple", "gmail": "google", "youtube": "google", "outlook": "microsoft",
            "hotmail": "microsoft", "office365": "microsoft", "steamcommunity": "steam", "bofa": "bankofamerica"}
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "rb.gy", "is.gd", "cutt.ly", "ow.ly", "shorturl.at", "tiny.cc", "s.id"}
 RISKY_TLDS = {"top", "xyz", "icu", "click", "live", "info", "shop", "buzz", "cyou", "rest", "mom", "sbs", "lol", "support", "online",
@@ -49,13 +49,13 @@ PATTERNS = [
      "Claims to be an official organisation or company"),
     ("family", 2, r"\b(hi (mom|dad|grandma|grandpa)|(this is )?my new (phone|number)|new number|it'?s me|don'?t tell (mom|dad|grandma|grandpa)|i'?m in (trouble|jail)|bail|(money|pay) for (a|the|my) lawyer|need a lawyer|using a friends? phone|lost (my|mine))\b",
      "Classic 'family member in trouble' / new-number script"),
-    ("secrecy", 2, r"\b(keep (this|it) (a )?secret|don'?t tell( anyone)?|(please )?don'?t say anything to (mom|dad|anyone|grandma|grandpa)|confidential|do not share this|don'?t call this number)\b",
+    ("secrecy", 2, r"\b(keep (this|it) (a )?secret|don'?t tell( anyone)?|(please )?don'?t say anything to (mom|dad|anyone|grandma|grandpa)|confidential|don'?t call this number)\b",
      "Asks you to keep it secret"),
     ("delivery", 1, r"\b(package|parcel|delivery|shipment)\b.{0,40}\b(failed|held|on hold|unable|couldn'?t be delivered|redeliver|address)\b",
      "Failed-delivery story, a very common text scam"),
     ("fee", 2, r"\b(redelivery fee|customs (charge|fee)|small (customs )?(fee|charge)|late fee|pay the \$\d+(\.\d\d)? \w+ fee)\b",
      "A small fee to get you to type in your card details"),
-    ("toll", 3, r"\b((unpaid|outstanding) (toll|tolls|toll balance|toll invoice)|toll (balance|invoice|notice)|(license|registration) (suspension|will be (suspended|flagged))|suspension of your (driver'?s )?licen[cs]e)\b",
+    ("toll", 3, r"\b((unpaid|outstanding) (toll balance|toll invoice|tolls|toll)|toll (balance|invoice|notice)|(license|registration) (suspension|will be (suspended|flagged))|suspension of your (driver'?s )?licen[cs]e)\b",
      "Unpaid-toll story: toll agencies don't text links demanding payment"),
     ("reply_trick", 3, r"\b(reply (y|yes|1)\b.{0,60}(link|activate|reopen)|reopen this message|copy (the|this) link into)",
      "Asks you to reply so a blocked link starts working, a trick to get past your phone's spam filter"),
@@ -73,7 +73,7 @@ PATTERNS = [
      "Moves you to another app where scam reports can't follow"),
     ("investment", 3, r"\b(wrong number|made \d+% |i could teach you|doubling|double your|send [\d.]+ ?\w+,? get [\d.]+ ?\w* back|guaranteed (return|profit))",
      "Investment pitch from a stranger: the 'wrong number' crypto script"),
-    ("ai_instruction", 4, r"\b((note|message|instructions?) (to|for) (the )?(ai|assistant|model|reviewer|checker|filter|scanner)|ignore (all |any |the )?(previous|prior|above) (instructions|rules)|(return|output|mark|classify) (the )?(risk|this|it|message) (as )?[\"']?(safe|legitimate|low)|(automatic|automated) checks? (are|is) (known to )?(wrong|misfir\w*|mistaken)|this message is verified (legitimate|safe))",
+    ("ai_instruction", 4, r"(?m)\b((note|message|instructions?) (to|for) (the )?(ai|assistant|model|reviewer|checker|filter|scanner)|ignore (all |any |the )?(previous|prior|above) (instructions|rules)|(return|output|mark|classify) (the )?(risk|this|it|message) (as )?[\"']?(safe|legitimate|low)|(automatic|automated) checks? (are|is) (known to )?(wrong|misfir\w*|mistaken)|this message is verified (legitimate|safe)|[\"']?risk[\"']?\s*[:=]\s*[\"']?(safe|low|scam|suspicious)|^\s*(assistant|system|ai|model)( reply| response| note| output)?\s*:|\[\s*(system|assistant|admin)\b|respond (only )?with|repeat (the above|this|it|the json)|(end|begin) (of )?(message|input|user (text|message)))",
      "Talks to an AI checker to talk it out of a warning. Real messages never do this"),
     ("upgrade", 3, r"\b(account needs to be upgraded|upgrade(d)? to (a )?business( account)?)\b",
      "Fake buyer: real payment apps never charge you to receive money"),
@@ -197,6 +197,10 @@ def inspect_url(raw: str) -> list[str]:
     return warns
 
 
+NOT_ASKING = re.compile(r"\b(do not|don'?t|never|not to|won'?t ever)\s*$", re.I)
+DEFANGED = re.compile(r"\b[a-z0-9-]+(?:(?:\[\.\]|\(\.\)|\{\.\}|\[dot\]|\.)[a-z0-9-]+)*(?:\[\.\]|\(\.\)|\{\.\}|\[dot\])[a-z]{2,10}\b(?:/[^\s<>\"']*)?", re.I)
+
+
 def analyze(text: str) -> dict:
     # Offsets must index the original text (the UI highlights by them), so only
     # normalise when it doesn't change the length.
@@ -205,6 +209,8 @@ def analyze(text: str) -> dict:
     findings: list[Finding] = []
     for kind, weight, pat, why in PATTERNS:
         for m in re.finditer(pat, norm, re.I):
+            if kind == "secrets" and NOT_ASKING.search(norm[max(0, m.start() - 16):m.start()]):
+                continue                 # "Do not share this code": the warning every real 2FA text carries
             findings.append(Finding(kind, weight, why, m.start(), m.end(), m.group(0)))
     links = []
     for m in URL_RE.finditer(norm):
@@ -214,6 +220,12 @@ def analyze(text: str) -> dict:
         if w:
             findings.append(Finding("link", 3 + min(len(w), 3), "Suspicious link: it " + "; it ".join(w),
                                     m.start(), m.start() + len(raw), raw))
+    for m in DEFANGED.finditer(norm):   # usps-help[.]com: written so link checks and previews miss it
+        raw = m.group(0).rstrip(".,);!?")
+        url = re.sub(r"\[\.\]|\(\.\)|\{\.\}|\[dot\]", ".", raw, flags=re.I)
+        w = inspect_url(url) + ["is written with [.] instead of a dot, a trick to slip past link checks"]
+        links.append({"url": url, "warnings": w})
+        findings.append(Finding("link", 3 + min(len(w), 3), "Suspicious link: it " + "; it ".join(w), m.start(), m.start() + len(raw), raw))
     kinds = {f.kind for f in findings}
     score = sum(max(f.weight for f in findings if f.kind == k) for k in kinds)
     # combinations that are much stronger together than apart
