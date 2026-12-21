@@ -49,7 +49,7 @@ async function next() {
     $("sprov").textContent = t.provider === "scripted" ? "Scammer lines: scripted (no AI model connected)." : `Scammer played live by ${t.provider}.`;
     if (t.message) { S.history.push({ who: "scammer", text: t.message }); }
     if (t.over) return finish(t);
-    S.lastMove = t.move;
+    S.nudge = t.nudge;
     $("sround").textContent = `message ${t.round} of ${t.max_rounds}`;
     showMessage(t);
   } catch (e) { dots.remove(); $("stip").textContent = e.message; setCompose("reply"); }
@@ -107,7 +107,7 @@ function reveal(bubble, t, words, btns) {
     li.append(body); return li;
   }));
   if (s.wrong.length) $("snotes").append(el("li", "none", s.wrong.length > 1 ? `${s.wrong.length} words you tapped weren't tricks (−${s.wrong.length * 5}).` : `1 word you tapped wasn't a trick (−5).`));
-  const nudge = S.lastMove === "pushed_back" ? "Good instinct. To end it for real, use a green safe move. " : "";
+  const nudge = S.nudge ? "Good instinct. To end it for real, use a green safe move. " : "";
   $("stip").textContent = nudge + (s.missed.length ? "The dashed loops are the ones you missed. Now reply: what would you really do?" : t.tactics.length ? "You got them all. Now reply: what would you really do?" : "Now reply: what would you really do?");
   setCompose("reply"); $("sreply").focus({ preventScroll: true });
 }

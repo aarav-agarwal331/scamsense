@@ -190,7 +190,8 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
     rounds = sum(1 for h in history if h["who"] == "scammer")
     last_you = next((h["text"] for h in reversed(history) if h["who"] == "you"), None) if history and history[-1]["who"] == "you" else None
     move = read_reply(last_you) if last_you else "none"
-    if move == "shut_it_down" and not safe_button(script, last_you):
+    nudge = move == "shut_it_down" and not safe_button(script, last_you)
+    if nudge:
         move = "pushed_back"          # a good instinct, but only the safe-move buttons end the game as a win
     used, out = "scripted", None
     decided = move in ("fell_for_it", "shut_it_down") or rounds >= MAX_ROUNDS
@@ -224,4 +225,4 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
         out = scripted(script, rounds, move)
     msg = out["message"]
     return {"message": msg, "tactics": locate(msg, out["tactics"]) if msg else [], "move": None if move == "none" else move,
-            "over": over, "round": rounds + (0 if over else 1), "max_rounds": MAX_ROUNDS, "provider": used}
+            "over": over, "nudge": nudge and not over, "round": rounds + (0 if over else 1), "max_rounds": MAX_ROUNDS, "provider": used}

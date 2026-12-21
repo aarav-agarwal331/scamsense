@@ -95,7 +95,9 @@ def test_model_can_catch_a_give_away_the_rules_missed():
 def test_typed_text_can_lose_but_only_a_safe_button_wins():
     h = [{"who": "scammer", "text": "hi"}, {"who": "you", "text": "blocking you, scammer"}]
     t = spar.turn("robux", h)
-    assert t["over"] is None and t["move"] == "pushed_back"
+    assert t["over"] is None and t["move"] == "pushed_back" and t["nudge"]
+    h[-1]["text"] = "who is this?"
+    assert not spar.turn("robux", h, provider=FakeModel(move="pushed_back"))["nudge"]
     for text, kind in spar.SCRIPTS["robux"]["quick"]:
         h[-1]["text"] = text
         assert (spar.turn("robux", h)["over"] == "won") == (kind == "safe"), text
