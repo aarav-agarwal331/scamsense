@@ -104,7 +104,7 @@ class PageReader(HTMLParser):
         self.headline = ""
         self.refresh = None
         self.password = self.card = self.login = False
-        self.forms, self.text = 0, []
+        self.forms, self.post_forms, self.text = 0, 0, []
         self.js_targets = []
 
     def handle_starttag(self, tag, attrs):
@@ -121,6 +121,8 @@ class PageReader(HTMLParser):
                 self.refresh = m.group(1).strip()
         elif tag == "form":
             self.forms += 1
+            if a.get("method", "get").lower() == "post":
+                self.post_forms += 1
         elif tag == "input":
             kind = a.get("type", "text").lower()
             blob = " ".join([a.get("name", ""), a.get("id", ""), a.get("autocomplete", ""), a.get("placeholder", "")]).lower()
@@ -153,9 +155,9 @@ class PageReader(HTMLParser):
 
 def impersonates(final_host: str, page: PageReader) -> str | None:
     """A brand named in the page's title or headline, on a page that asks for something
-    (login, password or card), on a domain that isn't the brand's. Pages that only mention
-    a brand (news, a logo wall) don't count."""
-    if not (page.forms or page.password or page.card):
+    (a password, card details, or a login sent by POST), on a domain that isn't the brand's. Pages that only mention
+    a brand (news, a logo wall, a search box on an encyclopedia page) don't count."""
+    if not (page.password or page.card or (page.post_forms and page.login)):
         return None
     reg = _registrable(final_host)
     words = (page.title + " " + page.headline).lower()

@@ -192,3 +192,17 @@ def test_app_download_is_dangerous():
 def test_plain_http_alone_is_not_a_warning():
     r = run("http://plain.example/", {"plain.example": (200, None, "<title>hi</title>")}, {"plain.example": "93.184.216.34"})
     assert r["verdict"] == "no-signs"
+
+
+def test_encyclopedia_page_with_a_search_box_is_not_impersonation():
+    html = """<title>PayPal - Wikipedia</title><h1>PayPal</h1>
+    <form action="/w/index.php" id="searchform"><input type="search" name="search" placeholder="Search Wikipedia"></form>
+    <a href="/w/index.php?title=Special:CreateAccount">Create account</a><p>PayPal Holdings, Inc. is an American company</p>"""
+    r = run("https://en.wikipedia.org/wiki/PayPal", {"en.wikipedia.org": (200, None, html)}, {"en.wikipedia.org": "93.184.216.34"})
+    assert r["final"]["impersonates"] is None and r["verdict"] == "no-signs", r
+
+
+def test_post_login_form_without_password_field_still_counts():
+    html = """<title>Roblox - Sign in</title><form method="post" action="/next"><input name="username"></form>"""
+    r = run("https://roblox-free.example/", {"roblox-free.example": (200, None, html)}, {"roblox-free.example": "93.184.216.34"})
+    assert r["final"]["impersonates"] == "Roblox"
