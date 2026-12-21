@@ -1,7 +1,7 @@
 # ScamSense 2.0: "Red Pen Season"
 *Patch notes v1.0 → v2.0 · built for checkpoint x lineage, December 2026*
 
-> **TL;DR.** v1 could only read text you pasted. v2 reads the **screenshot** you actually got and inks it in red pen, **X-rays links** without you ever opening them, and adds a **sparring mode** where an AI scammer comes at you and you score points for spotting its tricks. Then we let an AI judge attack it **fourteen times** and fixed what broke. On 24 holdout messages we never tuned on, v2 with a local 8B model caught **13 of 14 scams on its blind run**. v1's rules caught 2. Tests: **6 → 173**.
+> **TL;DR.** v1 could only read text you pasted. v2 reads the **screenshot** you actually got and inks it in red pen, **X-rays links** without you ever opening them, and adds a **sparring mode** where an AI scammer comes at you and you score points for spotting its tricks. Then we let an AI judge attack it **fourteen times** and fixed what broke. On 24 holdout messages we never tuned on, v2 with a local 8B model caught **13 of 14 scams on its blind run**. v1's rules caught 2. Tests: **6 → 177**.
 
 | v1.0 | v2.0 |
 |---|---|
@@ -88,7 +88,7 @@ Quick replies are **shuffled and unmarked** (six per script, two safe). An early
 | Ways in | paste text | paste text, screenshot, link |
 | Tactic detectors | 8 | 19 |
 | Known scam scripts | 0 | 11 |
-| Tests | 6 | 173 |
+| Tests | 6 | 177 |
 | Holdout recall, rules only | 0.14 | 0.21 on the blind run, 0.71 now |
 | Holdout precision / recall with the local model, **blind run** | – | **0.87 / 0.93** |
 | Same, current build, full app pipeline (not blind) | – | 1.00 / 1.00 |
