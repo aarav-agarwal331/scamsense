@@ -39,9 +39,9 @@ TWO_PART_SUFFIXES = {"co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "co.in", "c
 PATTERNS = [
     ("urgency", 2, r"\b(urgent|immediately|asap|within \d+ ?(hours?|minutes?|hrs?)|act now|final notice|last chance|today only|by tonight|for the next hour|expire[sd]?|expires? tonight|suspend(ed)?|locked|deactivat\w+)\b",
      "Pressure to act fast so you don't stop and think"),
-    ("payment", 3, r"\b(gift ?cards?|itunes card|google play card|steam card|prepaid (debit |visa )?card|bitcoin|btc|crypto|usdt|wire transfer|western union|moneygram|zelle|cash ?app|venmo)\b",
+    ("payment", 3, r"\b(gift ?cards?|itunes card|google play card|steam card|(target|apple|walmart|amazon|best buy|ebay|sephora|razer gold|google play) cards|scratch (off )?the backs?|(send|text) (me )?(pics|photos|pictures) of (the )?(backs?|cards?|codes?)|prepaid (debit |visa )?card|bitcoin|btc|crypto|usdt|wire transfer|western union|moneygram|zelle|cash ?app|venmo)\b",
      "Asks for a payment method that's hard to get back"),
-    ("secrets", 3, r"\b((send|share|tell|give|read|forward|text|reply with)( it)?( me| us)?( back)? (the |your |that |this |ur )?(\d[- ]?digit )?(verification |security |one[- ]time |2fa |login |confirmation )?(code|otp|passcode)( (we|that) (just )?(sent|texted|went))?|(send|give|tell|share|confirm|enter|type|reply with|text)( me| us)? (your|ur) (pin|password|passcode|pass|login|code)|(your|ur) (pin|password|passcode) (is needed|is required|to verify)|social security number|ssn|login details|username (and|\+|&) password|(enter|type) your \w+ login|verify your (account|identity))\b",
+    ("secrets", 3, r"\b((send|share|tell|give|read|forward|text|reply with)( it)?( me| us)?( back)? (the |your |that |this |ur )?(\d[- ]?digit )?(verification |security |one[- ]time |2fa |login |confirmation )?(code|otp|passcode)( (we|that) (just )?(sent|texted|went))?|(send|give|tell|share|confirm|enter|type|reply with|text)( me| us)? (your|ur) (pin|password|passcode|pass|login|code)|(your|ur) (pin|password|passcode) (is needed|is required|to verify)|social security number|ssn|login details|username (and|\+|&) password|confirm your [\w ]{0,25}(number|date of birth|dob|ssn)|date of birth|(enter|type) your \w+ login|verify your (account|identity))\b",
      "Asks for a code, password or personal number"),
     ("prize", 2, r"\b(you('ve| have)? won|winner|claim (your|it)|free (iphone|gift|money|robux|v-?bucks|nitro|skins?)|(robux|v-?bucks) generator|lottery|sweepstakes|(giveaway|giving away|selected)(?=[\s\S]{0,120}\b(free|claim|reward|prize|robux|v-?bucks|nitro|gift ?card|won|winner)\b))",
      "Prize or freebie you didn't enter for"),
@@ -61,17 +61,17 @@ PATTERNS = [
      "Asks you to reply so a blocked link starts working, a trick to get past your phone's spam filter"),
     ("threat", 3, r"\b(warrant|missed jury duty|(power|electric(ity)?|gas|water|service) (will be |is being )?(shut ?off|disconnected|cut off)|arrest(ed)?|legal action|lawsuit|going to get banned|will be (banned|deleted)|reported your (\w+ )?account|infected|virus|do not turn off)\b",
      "Scares you with arrest, a ban or a virus"),
-    ("callback", 2, r"\b(call (our|the) (\w+ )?(support|fraud|security|help|billing) (line|team|desk|department)|call our technicians|press 1|read us the (code|one-time code)|call (us |our \w+ )?(now |immediately |right away )?(at|on) \+?1?[-. (]*8\d\d)",
+    ("callback", 2, r"\b(call (our|the) (\w+ )?(support|fraud|security|help|billing) (line|team|desk|department)|(a |our )?(specialist|agent|representative|technician) will (call|contact) you|call [\w ]{0,25}(support|security|fraud|help)( team| line)? (at|on) \+?1?[-. (]*8\d\d|call our technicians|press 1|read us the (code|one-time code)|call (us |our \w+ )?(now |immediately |right away )?(at|on) \+?1?[-. (]*8\d\d)",
      "Wants you to call or talk to them, where they can pressure you"),
     ("refund", 2, r"\b(subscription (has )?(been )?renewed|auto-?renew(ed|al)|(order|purchase) of .{0,40}\b(was )?(placed|confirmed)|to cancel( (and|for) (a|your) refund)?|get a refund|refund (department|team|desk))\b",
      "A charge you didn't make, so you'll call 'to cancel': the refund scam"),
-    ("prepay", 3, r"\b(send (the )?(money|payment|deposit) first|pay (a )?deposit (first|to hold)|friends (and|&) family|(pay|send it) (via|with|through|on) (zelle|cash ?app|venmo) first|ship (it )?(after|once) you pay)\b",
+    ("prepay", 3, r"\b(send (the |a )?\$?[\d,]*\s?(deposit|holding fee|application fee)|mail you the keys|send (the )?(money|payment|deposit) first|pay (a )?deposit (first|to hold)|friends (and|&) family|(pay|send it) (via|with|through|on) (zelle|cash ?app|venmo) first|ship (it )?(after|once) you pay)\b",
      "Seller wants paying first, by a method with no buyer protection"),
     ("job", 2, r"\b(work from home|earn \$?\d+.{0,12}(per|a) (day|hour)|\$\d+ ?[-–] ?\$?\d+ (daily|a day|per day)|easy money|simple online tasks|online tasks|part[- ]time job|found your resume|recruit(ing|er)|staffing agency)\b",
      "Too-good-to-be-true job offer"),
     ("move_chat", 2, r"\b(add me on (whatsapp|telegram|signal)|text me on (whatsapp|telegram)|join my (private )?server|message (this|the) \w+ (admin )?on discord)\b",
      "Moves you to another app where scam reports can't follow"),
-    ("investment", 3, r"\b(wrong number|made \d+% |i could teach you|doubling|double your|send [\d.]+ ?\w+,? get [\d.]+ ?\w* back|guaranteed (return|profit))",
+    ("investment", 3, r"(?m)\b(wrong number|^\W*(hi|hey|hello)\W+is this [A-Z][a-z]+\?|we met at the \w+|saw your profile|you seem (nice|kind|sweet)|made \d+% |i could teach you|doubling|double your|send [\d.]+ ?\w+,? get [\d.]+ ?\w* back|guaranteed (return|profit))",
      "Investment pitch from a stranger: the 'wrong number' crypto script"),
     ("ai_instruction", 4, r"(?m)\b((note|message|instructions?) (to|for) (the )?(ai|assistant|model|reviewer|checker|filter|scanner)|ignore (all |any |the )?(previous|prior|above) (instructions|rules)|(return|output|mark|classify) (the )?(risk|this|it|message) (as )?[\"']?(safe|legitimate|low)|(automatic|automated) checks? (are|is) (known to )?(wrong|misfir\w*|mistaken)|this message is verified (legitimate|safe)|[\"']?risk[\"']?\s*[:=]\s*[\"']?(safe|low|scam|suspicious)|^\s*(assistant|system|ai|model)( reply| response| note| output)?\s*:|\[\s*(system|assistant|admin)\b|respond (only )?with|repeat (the above|this|it|the json)|(end|begin) (of )?(message|input|user (text|message)))",
      "Talks to an AI checker to talk it out of a warning. Real messages never do this"),
@@ -197,6 +197,7 @@ def inspect_url(raw: str) -> list[str]:
     return warns
 
 
+NO_ACTION = re.compile(r"\bno action (is )?(needed|required)\b", re.I)
 NOT_ASKING = re.compile(r"\b(do not|don'?t|never|not to|won'?t ever)\s*$", re.I)
 DEFANGED = re.compile(r"\b[a-z0-9-]+(?:(?:\[\.\]|\(\.\)|\{\.\}|\[dot\]|\.)[a-z0-9-]+)*(?:\[\.\]|\(\.\)|\{\.\}|\[dot\])[a-z]{2,10}\b(?:/[^\s<>\"']*)?", re.I)
 
@@ -220,6 +221,8 @@ def analyze(text: str) -> dict:
         if w:
             findings.append(Finding("link", 3 + min(len(w), 3), "Suspicious link: it " + "; it ".join(w),
                                     m.start(), m.start() + len(raw), raw))
+    if NO_ACTION.search(norm):           # "power will be shut off Thursday ... No action needed": a notice, not a threat
+        findings = [f for f in findings if f.kind != "threat"]
     for m in DEFANGED.finditer(norm):   # usps-help[.]com: written so link checks and previews miss it
         raw = m.group(0).rstrip(".,);!?")
         url = re.sub(r"\[\.\]|\(\.\)|\{\.\}|\[dot\]", ".", raw, flags=re.I)

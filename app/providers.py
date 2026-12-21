@@ -1,3 +1,4 @@
+import re
 """Turns the message + deterministic findings into a plain-language verdict.
 Claude if credentials exist, else a local Ollama model, else rule-based only."""
 import json, os, urllib.request
@@ -80,7 +81,10 @@ class RulesProvider:
     def judge(self, text: str, analysis: dict) -> Verdict:
         level = analysis["level"]
         risk = {"high": "scam", "medium": "suspicious", "low": "safe"}[level]
-        if risk == "safe" and {f["kind"] for f in analysis["findings"]} & {"threat", "secrets", "payment", "ai_instruction", "link"}:
+        # Venmo/Zelle on its own is how friends split a pizza; gift cards, crypto and wires aren't.
+        strong = {f["kind"] for f in analysis["findings"]
+                  if not (f["kind"] == "payment" and re.fullmatch(r"(?i)venmo|zelle|cash ?app", f["text"]))}
+        if risk == "safe" and strong & {"threat", "secrets", "payment", "ai_instruction", "link", "prepay", "investment"}:
             risk = "suspicious"         # never a green light next to a threat, a code request, a payment ask or a bad link
         seen, flags = set(), []
         for f in analysis["findings"]:

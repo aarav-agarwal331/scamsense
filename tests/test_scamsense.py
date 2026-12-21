@@ -134,3 +134,20 @@ def test_real_2fa_wording_and_defanged_links():
     assert a["analysis"]["findings"] == [] and len(a["verdict"]["what_to_do"]) >= 2
     b = client.post("/api/check?quick=1", json={"text": "USPS: package held. Pay the fee at usps-help[.]com"}).json()
     assert b["verdict"]["risk"] == "scam" and any("[.]" in w for l in b["analysis"]["links"] for w in l["warnings"])
+
+
+import pytest
+
+
+@pytest.mark.parametrize("text,risk", [
+    ("Hi it's Jess from HR, stuck in back-to-back meetings. Can you grab 4 Target cards ($100 each) for client gifts? Scratch the backs and send me pics", "suspicious"),
+    ("Hello, this is Medicare. We just need you to confirm your Medicare number and date of birth by replying to this text.", "suspicious"),
+    ("The apartment is still available! I'm out of the country so I can't show it. Send the $900 deposit and I'll mail you the keys.", "suspicious"),
+    ("Hi, is this Kevin? We met at the wine tasting last week, you said you'd show me your boat", "suspicious"),
+    ("Apple: Your Apple ID was used to sign in in Lagos. If this wasn't you, reply STOP and a specialist will call you.", "suspicious"),
+    ("PG&E: Scheduled maintenance. Your power will be shut off Thursday 9am-1pm for line repairs. No action needed.", "safe"),
+    ("Hey it's Sam from the soccer team, can you Venmo me $12 for the pizza from Saturday?", "safe"),
+])
+def test_round5_rules_cases(text, risk):
+    """Fifth judge's rules-only cases: new scams it got through, and two ordinary messages it flagged."""
+    assert client.post("/api/check?quick=1", json={"text": text}).json()["verdict"]["risk"] == risk
