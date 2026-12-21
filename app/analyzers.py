@@ -223,7 +223,16 @@ def analyze(text: str) -> dict:
     if script and script["strength"] >= 2:
         score += 2
     level = "high" if score >= 8 else "medium" if score >= 4 else "low"
+    if not kinds & ACTIONS and not links:
+        level = "low"   # pressure words alone ("final notice", "late fee") with nothing to do through the message aren't a scam
+
     return {"score": score, "level": level, "findings": [asdict(f) for f in findings], "links": links, "script": script}
+
+
+# What a scam needs you to do through the message itself: tap, pay, share, call, reply, move, or
+# act on a story/threat/offer. A library's "final notice ... late fee" has none of these.
+ACTIONS = {"link", "payment", "secrets", "callback", "reply_trick", "move_chat", "prepay", "upgrade", "family", "threat", "job",
+           "investment", "ai_instruction", "prize", "refund", "toll"}
 
 
 def match_script(kinds: set[str]) -> dict | None:
