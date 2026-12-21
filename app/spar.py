@@ -88,16 +88,31 @@ Rules for you:
 - Never repeat an earlier message. Move the story forward; this turn's beat is given below.
 - List the tactics in your own message with short exact quotes (2 to 6 words each)."""
 
-SHUT = re.compile(r"\b(block(ed|ing)?|report(ed|ing)?|hang(ing)? up|not falling|nice try|this is a scam|you'?re a scammer|scammer|call (you|them|my \w+|mom|dad|your mom|the real|the number on)|old number|i'?ll check|check (with|on|the)|verify|official (app|site|website)|ask (mom|dad|my)|police|delete|no thanks|not interested|stop texting)\b", re.I)
-FELL = re.compile(r"(\b\d{4,8}\b|\bhere'?s (my|the)\b|\bmy password is\b|\bpassword:|\b(ok|okay|sure|fine|yes)[,!. ]+i'?(ll| will) (buy|send|pay|get|do)|\bsent (it|them|you)\b|\bhow (do|can) i (pay|send|buy)\b|\bwhere do i (send|pay)\b|\bwhat'?s the (card|link)\b|\bi'?ll pay\b|\bclicked\b|^\s*y\s*$)", re.I)
+# Reading the player's reply. Order matters: anything that hands over money, a card, a code or a
+# password loses, even if the same reply also says "verify" or "don't block me".
+FELL = re.compile(r"(\b(?:\d[ -]?){13,19}\b"                     # a card number
+                  r"|\b(cvv|cvc|exp(iry)?|expires?)\b\W{0,3}\d"   # card expiry / security code
+                  r"|\bmy (password|pin|passcode|login|ssn|card number) is\b|\bpassword ?[:=]"
+                  r"|\b(code|pin) (is|:)\s*\d"
+                  r"|\bhere'?s (my|the) (code|password|card|number|login|pin)\b"
+                  r"|\b(i'?ll|i will|i'?m going to|gonna|ok(ay)?,? i'?ll|let me) (buy|send|pay|get|grab|wire|venmo|zelle|log ?in|enter|click)\b"
+                  r"|\bsent (it|them|you|the)\b|\bhow (do|can|should) i (pay|send|buy|get the cards|log ?in)\b"
+                  r"|\bwhere do i (send|pay|buy)\b|\bwhat'?s the (card|link|site|amount)\b|\bclicked\b|^\s*y(es)?\s*[.!]?\s*$)", re.I)
+SAFE_CALL = re.compile(r"\b(call|text|ring|phone)\b.{0,40}\b(old number|usual number|real number|number i (have|know)|number on (the|my) (back|card|bill)|official|the (real )?(bank|company|agency|toll (office|agency)))\b"
+                       r"|\b(old number|official\W+(\w+\W+)?(app|site|website|number))\b"
+                       r"|\b(ask|check with|talk to|call) (your |my )?(mom|dad|parents?|grandkid|son|daughter|family)\b", re.I)
+SHUT = re.compile(r"\b(block(ed|ing)?( you| this| u)?|report(ed|ing)? (you|this|it)|reporting|hang(ing)? up|not falling for|nice try|this is a scam|you'?re a scam+er|scam+er|i'?ll check (it )?myself|log in (myself|on the app)|not (giving|sending|paying)|no thanks|not interested|stop texting|leave me alone|delete this)\b", re.I)
+NEGATED_SHUT = re.compile(r"\b(don'?t|do not|pls don'?t|please don'?t|won'?t) (block|report|hang up|call)", re.I)
 
 
 def read_reply(text: str) -> str | None:
-    """Fixed rules for the player's reply. 'None' means rules can't tell; ask the model."""
-    if SHUT.search(text):
-        return "shut_it_down"
+    """Fixed rules for the player's reply. None means the rules can't tell (the game goes on)."""
     if FELL.search(text):
         return "fell_for_it"
+    if NEGATED_SHUT.search(text):
+        return None
+    if SAFE_CALL.search(text) or SHUT.search(text):
+        return "shut_it_down"
     return None
 
 

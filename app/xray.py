@@ -173,14 +173,14 @@ _AGE_FILE = Path(os.getenv("SCAMSENSE_CACHE", Path(__file__).resolve().parent.pa
 def domain_age_days(reg: str, fetch=None) -> int | None:
     """Days since the domain was registered, from public RDAP. Cached; None if unknown.
     Turn off with SCAMSENSE_RDAP=0 (the hosted build keeps it on)."""
-    if os.getenv("SCAMSENSE_RDAP", "1") == "0":
-        return None
     if fetch:   # injected lookups (tests, the recorded sample) never touch the shared cache
         try:
             born = next((e["eventDate"][:10] for e in fetch(reg).get("events", []) if e.get("eventAction") == "registration"), None)
         except Exception:
             return None
         return _age(born)
+    if os.getenv("SCAMSENSE_RDAP", "1") == "0":
+        return None
     if not _AGE_CACHE and _AGE_FILE.exists():
         try:
             _AGE_CACHE.update(json.loads(_AGE_FILE.read_text()))

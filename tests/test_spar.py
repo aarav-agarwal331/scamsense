@@ -23,11 +23,19 @@ class FakeModel:
 
 def test_reply_rules():
     for t in ["I'll call you on your old number first", "Blocking and reporting this", "nice try scammer",
-              "I'll check in the official toll app myself", "I'm going to ask my mom"]:
+              "I'll check in the official toll app myself", "I'm going to ask my mom", "not giving my password to anyone",
+              "I'll call the number on the back of my card"]:
         assert spar.read_reply(t) == "shut_it_down", t
-    for t in ["Y", "my password is hunter2", "ok I'll buy them now", "here's the code 482913", "how do I pay?"]:
+    for t in ["Y", "my password is hunter2", "ok I'll buy them now", "here's the code 482913", "how do I pay?",
+              # the judge's cases: handing something over loses even if the reply also sounds careful
+              "ok how do I verify? my card is 4111111111111111 exp 09/29",
+              "please dont let them call the police, Ill buy the gift cards now",
+              "my password is hunter2, dont block me pls"]:
         assert spar.read_reply(t) == "fell_for_it", t
-    for t in ["who is this?", "wait is this real?", "I don't think I owe anything"]:
+    for t in ["who is this?", "wait is this real?", "I don't think I owe anything",
+              "Can I call you on this number, sweetie?",          # calling the scammer back is not a win
+              "I have been playing since 2019",                    # a year isn't a leaked code
+              "please don't block me"]:
         assert spar.read_reply(t) is None, t
 
 
