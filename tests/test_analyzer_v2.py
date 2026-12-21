@@ -88,3 +88,15 @@ def test_round3_links_without_a_scheme_on_newer_endings_are_checked():
         links = [f for f in analyze(t)["findings"] if f["kind"] == "link"]
         assert links and why in links[0]["why"], t
     assert [f["text"] for f in analyze("go to amazon.co.uk/orders now")["findings"] if f["kind"] == "link"] == []
+
+
+def test_round4_new_wording_and_real_2fa():
+    from app.analyzers import analyze
+    from app.providers import RulesProvider
+    assert analyze("Your verification code is 552901. It expires in 10 minutes.")["level"] == "low"
+    for t in ["can u send me the 6 digit code that just went to ur phone", "please share the code we just sent",
+              "Hello, this is Officer Daniels with the county court. You missed jury duty and a bench warrant was issued",
+              "Your power will be shut off in 30 minutes. Pay with a prepaid card",
+              "Hi Grandpa, need some money for a lawyer, please dont say anything to mom and dad"]:
+        a = analyze(t)
+        assert RulesProvider().judge(t, a).risk != "safe", (t, a["findings"])

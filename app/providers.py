@@ -80,6 +80,8 @@ class RulesProvider:
     def judge(self, text: str, analysis: dict) -> Verdict:
         level = analysis["level"]
         risk = {"high": "scam", "medium": "suspicious", "low": "safe"}[level]
+        if risk == "safe" and {f["kind"] for f in analysis["findings"]} & {"threat", "secrets", "payment", "ai_instruction", "link"}:
+            risk = "suspicious"         # never a green light next to a threat, a code request, a payment ask or a bad link
         seen, flags = set(), []
         for f in analysis["findings"]:
             if f["kind"] not in seen:
