@@ -6,7 +6,7 @@ Links:
 - **Try it:** https://genhacks-scamsense.vercel.app
 - **Code:** https://github.com/aarav-agarwal331/scamsense
 - **Patch notes:** https://github.com/aarav-agarwal331/scamsense/blob/main/PATCH_NOTES.md
-- **Demo video:** ✏️ the YouTube link once uploaded. The file is `docs/scamsense-v2-demo.mp4`, 2:03, 1080p.
+- **Demo video:** ✏️ the YouTube link once uploaded. The file is `docs/scamsense-v2-demo.mp4`, 2:21, 1080p.
 
 ---
 
