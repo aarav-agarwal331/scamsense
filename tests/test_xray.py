@@ -1,3 +1,4 @@
+import ipaddress
 """Link X-ray: SSRF guards (checked on every hop), chain following, page reading."""
 import socket
 import httpx
@@ -206,3 +207,43 @@ def test_post_login_form_without_password_field_still_counts():
     html = """<title>Roblox - Sign in</title><form method="post" action="/next"><input name="username"></form>"""
     r = run("https://roblox-free.example/", {"roblox-free.example": (200, None, html)}, {"roblox-free.example": "93.184.216.34"})
     assert r["final"]["impersonates"] == "Roblox"
+
+
+LOGIN = """<title>Sign in to GitHub</title><h1>Sign in to GitHub</h1>
+<form method="post" action="/session"><input name="login"><input type="password" name="password"></form>"""
+
+
+def test_real_login_page_on_the_real_domain_has_no_signs():
+    r = run("https://github.com/login", {"github.com": (200, None, LOGIN)}, {"github.com": "93.184.216.34"})
+    assert r["final"]["password"] and r["signs"] == [] and r["verdict"] == "no-signs"
+
+
+def test_brand_sign_in_flow_across_its_own_domains_is_not_a_bounce():
+    routes = {"login.microsoftonline.com": (302, "https://login.live.com/x", ""), "login.live.com": (302, "https://account.microsoft.com/", ""),
+              "account.microsoft.com": (200, None, "<title>Microsoft account | Sign in</title><form method=post><input name=email><input type=password></form>")}
+    r = run("https://login.microsoftonline.com/", routes, {h: "93.184.216.34" for h in routes})
+    assert r["signs"] == [] and r["verdict"] == "no-signs", r["signs"]
+
+
+def test_password_form_counts_once_something_else_is_off():
+    r = xr.xray("https://new-login.example/", transport=net({"new-login.example": (200, None, LOGIN.replace("GitHub", "Portal"))}),
+                resolver=dns({"new-login.example": "93.184.216.34"}),
+                age_fetch=lambda reg: {"events": [{"eventAction": "registration", "eventDate": xr._days_ago(5)}]})
+    assert "It asks for a password" in r["signs"] and r["verdict"] == "dangerous"
+
+
+def test_page_in_an_unreadable_compression_is_unseen_not_clean():
+    t = httpx.MockTransport(lambda req: httpx.Response(200, headers={"content-type": "text/html", "content-encoding": "br"}, content=b"\x1b\x00"))
+    r = xr.xray("https://br.example/", transport=t, resolver=dns({"br.example": "93.184.216.34"}), age_fetch=NO_AGE)
+    assert r["hops"][-1]["end"] == "unseen" and r["verdict"] == "unseen"
+
+
+@pytest.mark.parametrize("status,html", [(202, ""), (200, "<html><body><script>/* bot check */</script></body></html>")])
+def test_empty_or_bot_wall_page_is_unseen(status, html):
+    r = run("https://shop.example/", {"shop.example": (status, None, html)}, {"shop.example": "93.184.216.34"})
+    assert r["verdict"] == "unseen" and "empty page" in r["hops"][-1]["note"]
+
+
+def test_metadata_address_hidden_in_ipv4_mapped_ipv6_is_named():
+    with pytest.raises(xr.Blocked, match="metadata"):
+        xr.check_ip(ipaddress.ip_address("::ffff:a9fe:a9fe"))

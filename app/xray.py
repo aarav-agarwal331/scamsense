@@ -49,10 +49,10 @@ class Hop:
 
 
 def check_ip(ip: ipaddress._BaseAddress) -> None:
-    if ip in METADATA:
-        raise Blocked("points at a cloud metadata address")
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
+    if ip in METADATA:
+        raise Blocked("points at a cloud metadata address")
     if not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_link_local or ip.is_private:
         raise Blocked(f"points inside a private network ({ip})")
 
@@ -223,8 +223,8 @@ def _read_capped(r: httpx.Response, deadline: float) -> bytes:
     small gzip bomb can't expand into memory first."""
     enc = r.headers.get("content-encoding", "").lower().strip()
     d = zlib.decompressobj(16 + zlib.MAX_WBITS if enc == "gzip" else zlib.MAX_WBITS) if enc in ("gzip", "deflate") else None
-    if enc and not d:
-        return b""                      # br, zstd…: we asked for gzip/deflate only, so skip the page
+    if enc and enc != "identity" and not d:
+        return None                     # br, zstd…: we asked for gzip/deflate only, so we can't read it
     out, raw = b"", 0
     try:
         chunks = r.iter_raw(16384)
@@ -257,7 +257,7 @@ def _fetch(url: str, ip: str, host: str, transport=None, deadline=0.0) -> tuple:
             body = b""
             if "html" in r.headers.get("content-type", "") or not r.headers.get("content-type"):
                 body = _read_capped(r, deadline)
-            return r.status_code, r.headers.get("location"), body.decode(r.encoding or "utf-8", "replace"), \
+            return r.status_code, r.headers.get("location"), None if body is None else body.decode(r.encoding or "utf-8", "replace"), \
                 r.headers.get("content-type", "").split(";")[0].strip().lower()
         finally:
             r.close()
@@ -299,11 +299,21 @@ def xray(url: str, transport=None, resolver=socket.getaddrinfo, age_fetch=None) 
         if ctype and not any(x in ctype for x in ("html", "text/", "json", "xml")):
             hop.end, hop.note = "download", f"it downloads a file ({ctype}) instead of opening a page"
             break
+        if body is None:
+            hop.end = "unseen"
+            hop.note = "the site sent the page in a compression we didn't ask for and can't read, so we couldn't see it"
+            break
         page = PageReader()
         try:
             page.feed(body)
         except Exception:
             pass
+        if status in (202, 204) or (not page.refresh and not page.js_targets and not page.forms
+                                    and not page.title.strip() and len(" ".join(page.text)) < 40):
+            hop.end = "unseen"
+            hop.note = "the site showed us an empty page (often a bot check), so we couldn't see what a person would"
+            page = None
+            break
         if page.refresh:
             current, how = urljoin(current, page.refresh), "meta-refresh"
             continue
@@ -318,6 +328,8 @@ def xray(url: str, transport=None, resolver=socket.getaddrinfo, age_fetch=None) 
 
 def _plain_error(e: Exception) -> str:
     s = str(e).lower()
+    if "wrong version" in s or "record layer" in s or "packet length" in s:
+        return "doesn't speak secure https on that port"
     if "certificate" in s or "ssl" in s:
         return "its security certificate is broken or fake"
     if "timed out" in s or isinstance(e, httpx.TimeoutException):
@@ -337,10 +349,12 @@ def summarize(url: str, hops: list, page: PageReader | None, age_fetch=None) -> 
         final["impersonates"] = brand
         if brand:
             signs.append(f"The page says it's {brand}, but it isn't on {brand}'s real website")
+    asks = []
+    if page and last.end == "final":
         if page.card:
-            signs.append("It asks for card details")
+            asks.append("It asks for card details")
         if page.password:
-            signs.append("It asks for a password")
+            asks.append("It asks for a password")
     regs = []
     for h in hops:
         if h.host:
@@ -349,7 +363,8 @@ def summarize(url: str, hops: list, page: PageReader | None, age_fetch=None) -> 
                 regs.append(r)
     if any(_registrable(h.host) in SHORTENERS for h in hops if h.host):
         signs.append("A link shortener hides the real address")
-    if len(regs) >= 3:
+    unknown = [r for r in regs if not any(r in real for real in BRANDS.values())]
+    if len(unknown) >= 3:               # sign-in flows hop between a brand's own sites; that's normal
         signs.append(f"It bounces through {len(regs)} different websites")
     if last.host and last.end == "final":
         age = domain_age_days(_registrable(last.host), age_fetch)
@@ -364,8 +379,10 @@ def summarize(url: str, hops: list, page: PageReader | None, age_fetch=None) -> 
         signs.append("The link starts a file download (" + last.note.split("(")[1].split(")")[0] + "), not a web page")
     if last.end == "blocked":
         signs.append("We stopped: the link " + last.note)
+    # A login or card form is normal on a real site; it only matters next to another sign.
+    if signs:
+        signs += asks
     young = any("registered only" in s for s in signs)
-    asks = final.get("card") or final.get("password")
     danger = bool(final.get("impersonates")) or (asks and len(signs) >= 2) or (young and len(signs) >= 2)
     if last.end == "download" and any(x in last.note for x in ("android.package", "msdownload", "x-msi", "octet-stream", "x-apple-diskimage")):
         danger = True                   # an app or program from a link in a text is how phones get malware
