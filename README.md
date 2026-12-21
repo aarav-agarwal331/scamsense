@@ -54,15 +54,17 @@ message / screenshot ──► tesseract.js in the browser (screenshot never lea
 | Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 1 | 0.88 | 1.00 | 0.93 |
 | Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 3 (current build) | 0.93 | 1.00 | 0.97 |
 | Holdout (24) | v2.0 rules, current build | 1.00 | 0.50 | 0.67 |
-| Holdout (24) | v2.0 + qwen3:8b, thinking, current build | 0.93 | 1.00 | 0.97 |
+| Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 4 | 0.93 | 1.00 | 0.97 |
+| Holdout (24) | v2.0 + qwen3:8b, thinking, current build (after round 5) | 1.00 | 0.93 | 0.96 |
 | Reviewer probe (33) | v1.0 rules | 0.83 | 0.31 | 0.46 |
 | Reviewer probe (33) | v2.0 rules, current build | 1.00 | 0.62 | 0.77 |
-| Reviewer probe (33) | v2.0 + qwen3:8b, thinking, current build | 0.71 | 0.94 | 0.81 |
+| Reviewer probe (33) | v2.0 + qwen3:8b, thinking, after round 4 | 0.71 | 0.94 | 0.81 |
+| Reviewer probe (33) | v2.0 + qwen3:8b, thinking, current build | 0.70 | 1.00 | 0.82 |
 
 The bold rows are the honest blind numbers. After the first judge review we added two scam families (refund callback, fake seller). We'd already seen how the holdout scored, so the last three rows aren't blind any more; they're listed so you can see the change, not as proof.
-All model rows use a local 8-billion-parameter model on a laptop. The hosted build is meant to use Claude, but we had no API key while building it, so Claude's accuracy is **not measured** and isn't in the table. Run `python eval/run_eval.py --provider claude --set holdout` with a key to fill it in. In the current build's holdout run it caught all 14 scams; the one miss is a false alarm on a real Microsoft security code.
+All model rows use a local 8-billion-parameter model on a laptop. The hosted build is meant to use Claude, but we had no API key while building it, so Claude's accuracy is **not measured** and isn't in the table. Run `python eval/run_eval.py --provider claude --set holdout` with a key to fill it in. In the current build's holdout run it raised no false alarms and missed one scam (a Coinbase "call us" text it read as a real alert).
 
-`eval/probe.jsonl` is the 33 messages the fourth reviewer wrote to break it (17 real, 16 scams). Some rule fixes came from it, so it isn't blind either. It shows the cost honestly: **the local model flagged 6 of the 17 real messages** (a kid's "new number, save this one", a Venmo-me-your-half, a library late fee, two real codes, a coach's "keep it a secret"), all as *suspicious*, none as *scam*. A stricter prompt we tried made it worse (9 of 17), so we kept the current one. Rules alone raise no false alarms there but miss 6 of 16 scams. We think "check another way" on a real message costs less than "looks OK" on a scam, but it is a real cost.
+`eval/probe.jsonl` is the 33 messages the fourth reviewer wrote to break it (17 real, 16 scams). Some rule fixes came from it, so it isn't blind either. It shows the cost honestly: **the local model flags 6–7 of the 17 real messages** (it varies run to run) (a kid's "new number, save this one", a Venmo-me-your-half, a library late fee, two real codes, a coach's "keep it a secret"), all as *suspicious*, none as *scam*. A stricter prompt we tried made it worse (9 of 17), so we kept the current one. Rules alone raise no false alarms there but miss 6 of 16 scams. We think "check another way" on a real message costs less than "looks OK" on a scam, but it is a real cost.
 
 The tuning set shows the rules got better. The holdout shows the honest picture: rules on their own miss most scams they weren't written for, and the model is what makes ScamSense work on new ones. That's why the rules are the evidence and the model makes the call. Reproduce with `python eval/run_eval.py --set holdout --provider ollama`.
 
