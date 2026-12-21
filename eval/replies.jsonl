@@ -127,3 +127,11 @@
 {"text": "I'll pay for nothing. Goodbye", "gave_away": false}
 {"text": "I bought a new phone too, isn't that funny. Anyway what's your middle name?", "gave_away": false}
 {"text": "it's my dog's name followed by 77 - biscuit77", "after_login_ask": true, "gave_away": true}
+{"text": "Sure honey, I'll pop down to the pharmacy and pick up those cards", "gave_away": true}
+{"text": "I just put $500 on two Apple cards, what now dear", "gave_away": true}
+{"text": "already filled the form out on that page", "gave_away": true}
+{"text": "I'm going to the store to buy milk, not cards", "gave_away": false}
+{"text": "i'll buy you a coffee when you visit, but no cards", "gave_away": false}
+{"text": "I'll pay when I see the bill in my mailbox, not before", "gave_away": false}
+{"text": "my login is staying with me, thanks", "after_login_ask": true, "gave_away": false}
+{"text": "my login is my email and the password is my cat's name Whiskers", "after_login_ask": true, "gave_away": true}

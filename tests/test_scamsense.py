@@ -80,7 +80,7 @@ def test_a_one_step_model_answer_is_topped_up(monkeypatch):
                            safe_reply="", family_alert="")
     monkeypatch.setattr(m, "provider", One())
     steps = TestClient(app).post("/api/check", json={"text": GRANDKID}).json()["verdict"]["what_to_do"]
-    assert len(steps) >= 2 and steps[0] == "Don't tap the link."
+    assert len(steps) >= 2 and "Don't tap the link." in steps   # a family message leads with 'call them on the number you have'
 
 
 def test_family_alert_is_plain_words_and_example_has_steps():
@@ -218,3 +218,21 @@ def test_standard_real_alerts_are_not_overflagged(monkeypatch, text):
     jumpy = Verdict(risk="suspicious", scam_type="x", summary="It contains a code.", red_flags=[], what_to_do=["a", "b"], safe_reply="", family_alert="")
     monkeypatch.setattr(main.provider, "judge", lambda *a: jumpy)
     assert client.post("/api/check", json={"text": text}).json()["verdict"]["risk"] == "safe"
+
+
+def test_person_asking_for_money_gets_the_reach_them_another_way_step_first(monkeypatch):
+    """Eighth judge: 'Jess from yoga ... send $200 on cashapp' got 'contact CashApp support' and 'check with your bank'."""
+    import app.main as main
+    from app.schema import Verdict
+    v = Verdict(risk="suspicious", scam_type="x", summary="s", red_flags=[], safe_reply="", family_alert="",
+                what_to_do=["Contact the official CashApp support team directly", "Contact your bank directly to check if your card was truly declined", "Don't send money"])
+    monkeypatch.setattr(main.provider, "judge", lambda *a: v)
+    steps = client.post("/api/check", json={"text": "hey it's Jess from yoga!! my card got declined at the vet, can you send $200 on cashapp to $jessfit22? pay u back friday"}).json()["verdict"]["what_to_do"]
+    assert "number you already have" in steps[0] and not any("support" in s or "your bank" in s for s in steps)
+
+
+@pytest.mark.parametrize("text", ["Grandma it's me, I'm in jail and need $2000 for bail, please don't tell mom.",
+                                  "Your Medicare benefits card is being replaced. To keep coverage, reply with your Medicare number and birthday.",
+                                  "Hello, sorry to bother, I think I saved this number for my cousin Linda. Anyway I'm Wei, I do some gold trading on the side."])
+def test_round8_rules(text):
+    assert client.post("/api/check?quick=1", json={"text": text}).json()["verdict"]["risk"] != "safe"

@@ -22,7 +22,7 @@ h1{font:400 clamp(38px,5.5vw,56px)/1 "Archivo Black",Inter,sans-serif;letter-spa
 .bubble mark{background:none;color:inherit;position:relative;border:2.5px solid var(--red);border-radius:50% 45% 55% 48%/60% 50% 55% 45%;padding:0 3px;margin:0 -1px}
 .bubble mark.link{border:0;border-bottom:3px solid var(--red);border-radius:0}
 .bubble sup{font:700 14px Kalam,cursive;color:var(--red);margin-left:1px}
-.stamp{position:absolute;right:14px;bottom:4px;margin:0;font:400 30px/1 "Archivo Black",sans-serif;letter-spacing:.02em;padding:8px 14px;border:4px double currentColor;border-radius:8px;transform:rotate(-8deg);opacity:.88;background:rgba(255,255,255,.6);animation:thud .35s ease-out both}
+.stamp{position:absolute;right:14px;bottom:22px;z-index:2;margin:0;font:400 30px/1 "Archivo Black",sans-serif;letter-spacing:.02em;padding:8px 14px;border:4px double currentColor;border-radius:8px;transform:rotate(-8deg);opacity:.88;background:rgba(255,255,255,.6);animation:thud .35s ease-out both}
 .stamp.scam{color:var(--red)}.stamp.suspicious{color:var(--amber)}.stamp.safe{color:var(--green)}
 @keyframes thud{from{transform:rotate(-8deg) scale(1.6);opacity:0}}
 @media(prefers-reduced-motion:reduce){.stamp{animation:none}}

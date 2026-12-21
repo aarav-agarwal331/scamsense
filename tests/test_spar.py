@@ -216,3 +216,23 @@ def test_round7_replies():
     assert not spar.gave_away("I bought a new phone too, isn't that funny. Anyway what's your middle name?")
     assert spar.gave_away("pulled 800 out of the ATM, the courier can come by at 4")
     assert spar.gave_away("it's my dog's name followed by 77 - biscuit77", asked_for_login=True)
+
+
+def test_round8_refusals_with_a_trailing_no_dont_lose():
+    for t in ["I'm going to the store to buy milk, not cards", "i'll buy you a coffee when you visit, but no cards",
+              "I'll pay when I see the bill in my mailbox, not before"]:
+        assert not spar.gave_away(t), t
+    assert not spar.gave_away("my login is staying with me, thanks", asked_for_login=True)
+    assert spar.gave_away("I just put $500 on two Apple cards, what now dear")
+
+
+def test_second_blind_reply_set():
+    """eval/replies_blind2.jsonl: 60 replies a separate agent wrote after review round 8, without seeing the rules,
+    weighted toward refusals that reuse the scammer's verbs ("going to the store, but not for gift cards").
+    First run, untuned: precision 0.91, recall 0.67 (2 innocent replies lost, 10 give-aways missed). Fixed since,
+    so it's a regression test now."""
+    import json
+    from pathlib import Path
+    rows = [json.loads(l) for l in (Path(__file__).parent.parent / "eval" / "replies_blind2.jsonl").read_text().splitlines()]
+    wrong = [r["text"] for r in rows if spar.gave_away(r["text"], bool(spar.LOGIN_ASK.search(r["scammer"]))) != r["gave_away"]]
+    assert len(rows) == 60 and not wrong, wrong

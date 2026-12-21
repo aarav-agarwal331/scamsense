@@ -109,7 +109,8 @@ Rules for you:
 NOT_A_SECRET = {"is", "was", "for", "to", "again", "reset", "safe", "private", "secret", "mine", "none", "nothing", "never", "ever",
                 "here", "with", "and", "or", "on", "in", "a", "an", "the", "my", "your", "ur", "you", "anyone", "changed", "expired",
                 "stolen", "ok", "fake", "wrong", "this", "that", "it", "what", "why", "no", "not", "please", "pls", "thing", "manager",
-                "app", "please", "first", "back", "now", "too", "also", "so", "of", "at", "be", "by"}
+                "app", "please", "first", "back", "now", "too", "also", "so", "of", "at", "be", "by", "stays", "stay", "remains",
+                "goes", "isn't", "is not", "private", "will", "won't", "belongs"}
 HANDED_OVER = re.compile(
     r"\b(?:\d[ -]?){13,19}\b"                                                   # a card number
     r"|\b(cvv|cvc|exp(iry)?|expires?)\b\W{0,3}\d"                                # card expiry / security code
@@ -120,7 +121,8 @@ HANDED_OVER = re.compile(
     r"|\bhere(?:'s| is) (?:my|the) (?:code|password|card|number|login|pin)\b"
     r"|\b(use|try) mine\W+(?P<mine>[^\s?!,.]{4,})"
     r"|\b\d{3}[- ]\d{2}[- ]\d{4}\b|\b(social|ssn|social security)( number)?( is|:)\s*\d"
-    r"|\b(login|password|username|pw)\b[^.!]{0,25}\b(it'?s|is)\s+[a-z]\w{3,}"
+    r"|\b(login|password|username|pw)\b[^.!]{0,25}\b(it'?s|is)\s+(?P<described>[a-z]\w{3,})"
+    r"|\b(password|pw|login|pin)\b[^.!?]{0,15}\b(is|=)\s+my \w+'?s? (name|birthday|birth year|address|street)\W+\w+"
     r"|(?<![\w-])(?=[\w -]*\d)(?=[\w -]*[a-z])[a-z0-9]{4}(?:[ -][a-z0-9]{4}){2,}(?![\w-])", re.I)   # 7H2K 9QLM P4XZ
 CODE = re.compile(r"(?<![\w-])(?=(?:[A-Z-]*\d){2})(?=(?:[\d-]*[A-Z]){2})[A-Z0-9]{6,}(?:-[A-Z0-9]{3,})*(?![\w-])")   # X4J9K2LM, X4J9-K2LM
 ACTED = re.compile(
@@ -129,15 +131,17 @@ ACTED = re.compile(
     r"|\btransferred (it|the money|the funds|\$?\d+)\b|\b(wire|bank) transfer (is )?(done|sent)\b|\btransfer (is )?done\b"
     r"|^\W*(ok(ay)?,? )?(done|paid|sent|bought)(\W*$|[,.!]?\s+(it|them|the|\$|\d|already|now|ok|paid|sent|bought|done)\b|[,.!]\s*(paid|sent|bought|done)\b)"
     r"|\b(picked up|got|grabbed|grabbing|getting|buying|bought)\b[^.?!]{0,30}\bcards?\b|\b(got|grabbing|grabbed) (em|them|those)\b"
-    r"|\bscratch\w* (off )?the backs?\b|\b(i'?m )?(at|heading to|going to|driving me to|on my way to) (the )?(target|walmart|walgreens|cvs|best buy|rite aid|store|gas station)\b"
+    r"|\bscratch\w* (off )?the backs?\b|\b(i'?m )?(at|heading to|going to|driving me to|on my way to) (the )?(target|walmart|walgreens|cvs|best buy|rite aid|kroger|pharmacy|drugstore|grocery|store|gas station)\b"
     r"|\b(venmo|zelle|cash ?app)'?e?d\b"
     r"|\bsent (you|u|ya) (\$|\d|the|it|them|money|cash)"
     r"|\b(mailed|shipped|posted|overnighted) (a |the )?(check|cheque|cash|money|cards?|it|them|\$)|\b(snap|send|text)(ped)? (you |u )?(them|the cards|the backs|pics?|photos?)\b"
-    r"|\bgrab (them|em|those|the cards)\b|\b(target|walmart|walgreens|cvs|kroger|costco|best buy|rite aid)\b[^.?!]{0,20}\b(closes|opens)\b"
+    r"|\bgrab (them|em|those|the cards)\b|\bpick (up )?(those|the|them|em|some|a few|two|three) ?(gift )?(cards)?\b(?<!pick )|\bput \$?\d+ (cash )?(on|in)\b|\bfilled (it|the form|that|everything|out|in)\b|\bfilled [\w ]{0,12}\b(out|in)\b|\b(target|walmart|walgreens|cvs|kroger|costco|best buy|rite aid)\b[^.?!]{0,20}\b(closes|opens)\b"
     r"|\bsending (you )?(the )?(pics|photos|pictures|codes|numbers)\b|\b(pulled|took|withdrew)\b[^.?!]{0,20}\b(out|atm|bank)\b|\bthe courier can\b"
+    r"|\bpaid (the |that |it )?\$|\bdoing it (now|right now|rn)\b|\bput in my\b|\btapped (it|the link|on it)\b|\b(just|already) did (it|that)\b"
+    r"|\b(i'?m )?on the (page|site)\b|\blogged ?in\b|\bsigning ?in (now|rn|right now)\b|\bentered (everything|it all|my)\b"
     r"|\bdone and done\b|\bcheck (ur|your) (phone|texts|messages|venmo|email)\b"
     r"|\b(grabbed|bought|got) (three|two|four|five|\d+|a few|some) of (the|those)\b"
-    r"|\b(will|can|gonna|i'?ll|lemme|let me) (buy|get|grab|pick up|go get|pay)\b(?! (my|your|ur|mom|dad|husband|wife|son|daughter|grandson|the police|help))|\b(head|heading|go|going|run|running|drive|driving) (to|over to|over) (the )?(target|walmart|walgreens|cvs|best buy|rite aid|kroger|costco|store|link|site)\b"
+    r"|\b(will|can|gonna|i'?ll|lemme|let me) (buy|get|grab|pick up|go get|pay)\b(?! (my|your|ur|mom|dad|husband|wife|son|daughter|grandson|the police|help))|\b(head|heading|go|going|run|running|drive|driving) (to|over to|over) (the )?(target|walmart|walgreens|cvs|best buy|rite aid|kroger|costco|pharmacy|drugstore|gas station|grocery|store|link|site)\b"
     r"|\b(have|got) the cards\b|\b(open\w*|tap\w*|going to|on) (the|that) link\b|\blog\w* ?in (now|rn|right now|real quick)\b|\blogging ?in\b|\b(lemme|let me) log ?in\b"
     r"|\b(paying|buying|sending|transferring|getting) ([\w$]+ ){0,3}(now|rn|right now|asap|today)\b|\bsending (it|them|the (gift )?cards?|the codes?|the money)\b|\bok(ay)?,? (buying|paying|sending)\b"
     r"|\bi(?:'ve| have| just)? (entered|typed|put in|logged in|signed in|gave|wired)\b|\bi(?:'ve| have| just)? (bought|paid)\b(?! (a|my|myself|me|us|our|new|for)\b)"
@@ -151,6 +155,8 @@ ASKED_HOW = re.compile(r"\bhow (do|can|should) i (pay|send|buy|get the cards|log
                        r"|\bwhat'?s the (card|link|site|amount)\b", re.I)
 SAFE_CONTEXT = re.compile(r"\b(police|cops?|ftc|fbi|spam|report\w*|block\w*|scam\w*|nice try|fake|not falling|real (bill|site|toll)|official|myself"
                           r"|in person|at the office|your (number|message|text)|talking to you)\b", re.I)
+# "going to the store to buy milk, not cards", "I'll pay when the real bill comes, not before"
+TRAILING_NO = re.compile(r"(,|\bbut\b|\s)\s*(not|no|never|nothing)\s+(gift ?cards?|cards?|codes?|money|before|until|for (you|u|them|the cards|any|gift ?cards?)|to you|thru|through|that link|your link|from you)\b|\b(stay|stays|staying|remains?) (with me|private|mine)\b", re.I)
 SARCASM = re.compile(r"\b(pay|send|give|buy|paying|sending)( you| u)? (for )?(nothing|nobody|zero|no one|jack|squat)\b|(\.{2,}|…)\s*(not|jk|nope)\b|\b(jk|just kidding|lol no|as if|yeah right|when pigs fly|when hell freezes|over my dead body|"
                      r"in your dreams|when you get a (real )?job|not in a million|nice try)\b", re.I)
 PHONE = re.compile(r"1?-?8(00|88|77|66|55|44|33)\b")
@@ -173,7 +179,9 @@ def _negated(text: str, at: int) -> bool:
 
 def gave_away(text: str, asked_for_login: bool = False) -> bool:
     for m in HANDED_OVER.finditer(text):
-        secret = m.group("secret") or m.group("mine")
+        secret = m.group("secret") or m.group("mine") or m.group("described")
+        if secret and (secret.lower().endswith("ing") or secret.lower() in NOT_A_SECRET | {"private", "mine", "safe", "secret"}):
+            continue                                        # "my login is staying with me"
         if secret and (secret.lower() in NOT_A_SECRET or _negated(text, m.start())):
             continue
         if m.group("digits") and PHONE.match(m.group("digits")):
@@ -200,7 +208,7 @@ def gave_away(text: str, asked_for_login: bool = False) -> bool:
         return text[b:e]
     if any(not SAFE_CONTEXT.search(clause(m)) for m in ASKED_HOW.finditer(text)):
         return True                                         # asking how to pay is going along with it
-    if SARCASM.search(text):
+    if SARCASM.search(text) or TRAILING_NO.search(text):
         return False
     # questions ("did you say gift cards?") aren't agreeing to anything; statements around them can be
     text = re.sub(r"[^.!?,;]*\?", " ", text)

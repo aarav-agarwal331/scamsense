@@ -92,7 +92,7 @@ def check(body: Check, req: Request, quick: bool = False):
     if quick:
         _rate_limit(req, 60, "quick")
         r = RulesProvider().judge(body.text, a)
-        return Result(verdict=_enough_steps(r, r), analysis=a, provider="rules (quick)")
+        return Result(verdict=_person_first(_enough_steps(r, r), a), analysis=a, provider="rules (quick)")
     _rate_limit(req, 30, "check")
     v, used = decide(body.text, a, provider)
     return Result(verdict=v, analysis=a, provider=used)
@@ -117,7 +117,22 @@ def decide(text, a, model):
     if v.risk != "safe" and rules.risk == "safe" and kinds <= {"urgency", "impersonation"} and all(l["url"].isupper() for l in a["links"]) \
             and _real_alert(text):
         v, used = rules, used + " (overruled: a standard real code or card alert)"
-    return _enough_steps(_within_one_level(v, rules, kinds), rules), used
+    return _person_first(_enough_steps(_within_one_level(v, rules, kinds), rules), a), used
+
+
+P2P = re.compile(r"(?i)\b(venmo|zelle|cash ?app|\$[a-z]\w+)\b")
+OFF_TARGET = re.compile(r"(?i)\b(venmo|zelle|cash ?app|paypal)('s)? (official )?support\b|check if your card was|contact your bank directly to check")
+
+
+def _person_first(v, a):
+    """When someone asks for money as a person (a grandkid, a friend on Cash App), the one step that
+    matters is reaching that person another way; app support or "your bank" isn't it."""
+    kinds = {f["kind"] for f in a["findings"]}
+    if v.risk == "safe" or not ("family" in kinds or any(f["kind"] == "payment" and P2P.search(f["text"]) for f in a["findings"])):
+        return v
+    first = "Call or text them on the number you already have for them (not this one) and ask if it's really them before sending anything."
+    rest = [t for t in v.what_to_do if not OFF_TARGET.search(t) and "number you already have" not in t]
+    return v.model_copy(update={"what_to_do": [first] + rest[:3]})
 
 ORDER = ["safe", "suspicious", "scam"]
 

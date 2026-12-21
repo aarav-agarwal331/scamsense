@@ -104,7 +104,7 @@ class RulesProvider:
                        what_to_do=todo[:4], safe_reply="Don't reply." if risk != "safe" else "Reply only if you know the sender.",
                        family_alert=self._alert(script, seen, risk))
 
-    SHORT = {"urgency": "it rushes you", "payment": "it wants gift cards, crypto or a payment app", "secrets": "it asks for a code or password",
+    SHORT = {"urgency": "it rushes you", "payment": "it asks for money in a hard-to-trace way", "secrets": "it asks for a code or password",
              "prize": "it offers a free prize", "impersonation": "it pretends to be a company or agency", "family": "it's a 'new number, I'm in trouble' story",
              "secrecy": "it asks you to keep it secret", "delivery": "it says a package is stuck", "fee": "it asks for a small fee",
              "toll": "it says you owe a toll", "reply_trick": "it asks you to reply so the link works", "threat": "it threatens you",
