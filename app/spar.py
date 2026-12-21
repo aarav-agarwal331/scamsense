@@ -146,14 +146,6 @@ def safe_button(script: dict, text: str) -> bool:
     return any(kind == "safe" and norm(t) == norm(text) for t, kind in script["quick"])
 
 
-LABEL = {"urgency": "pressure to hurry", "payment": "a payment that's hard to get back", "secrets": "a grab for your login, code or card",
-         "prize": "a prize you didn't enter for", "impersonation": "pretending to be someone official", "family": "the family-emergency story",
-         "secrecy": "a push to keep it secret", "delivery": "the stuck-package story", "fee": "a small fee to get your card",
-         "toll": "the unpaid-toll story", "reply_trick": "a trick to get you to reply", "threat": "a threat to scare you",
-         "callback": "a push to call them", "job": "a too-good-to-be-true job", "move_chat": "a move to another app",
-         "investment": "an investment pitch", "upgrade": "a fake fee to get paid", "link": "a link to a fake site"}
-
-
 def locate(message: str, tactics: list[dict]) -> list[dict]:
     """Analyzer findings first (their explanations are written by us); then the model's own tags,
     only where the analyzer found nothing, explained as what the scammer *said* it was doing."""
@@ -171,8 +163,10 @@ def locate(message: str, tactics: list[dict]) -> list[dict]:
         i = low.find(q.lower()) if len(q) >= 3 else -1
         if i < 0 or any(i < o["end"] and i + len(q) > o["start"] for o in out):
             continue
-        out.append({"start": i, "end": i + len(q), "kind": t["tactic"], "text": message[i:i + len(q)], "by": "model",
-                    "why": "The AI scammer used this as " + LABEL.get(t["tactic"], "a pressure tactic")})
+        out.append({"start": i, "end": i + len(q), "kind": "model", "text": message[i:i + len(q)], "by": "model",
+                    # The model's own category is often wrong, so it isn't shown: only that the
+                    # scammer leaned on these words and the fixed rules had no name for them.
+                    "why": "The AI scammer leaned on these words. The red pen's fixed rules have no name for this one, so treat it as part of the pressure"})
     return sorted(out, key=lambda s: s["start"])
 
 

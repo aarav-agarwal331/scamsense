@@ -140,4 +140,4 @@ def test_analyzer_explains_its_own_spans_and_model_tags_are_framed():
     spans = spar.locate(msg, [{"quote": "don't tell mom", "tactic": "threat"}, {"quote": "she'll freak out", "tactic": "threat"}])
     by_text = {s["text"]: s for s in spans}
     assert by_text["don't tell mom"]["by"] == "rules" and by_text["don't tell mom"]["kind"] != "threat"
-    assert by_text["she'll freak out"]["why"].startswith("The AI scammer used this as")
+    assert by_text["she'll freak out"]["why"].startswith("The AI scammer leaned on") and by_text["she'll freak out"]["kind"] == "model"
