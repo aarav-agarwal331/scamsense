@@ -7,7 +7,8 @@ from .schema import Verdict
 SYSTEM = """You help people (often older adults and teens) decide whether a text, email or DM is a scam.
 You get the message and a list of red flags that automatic checks already found. Use them as evidence, but judge for yourself: checks can miss things and can over-flag legitimate messages (a real bank alert can say "urgent").
 Never tell the user to click a link, call a number, or reply with information from the message itself. Always point them to the official app, website or number they look up themselves.
-Write for someone who is not technical. Be calm and kind, not scary."""
+Write for someone who is not technical. Be calm and kind, not scary.
+Calibrate: most messages people check are real, and a false alarm teaches them to ignore you. Say "safe" when the message doesn't ask them to act through the message itself, for example a code they asked for that says not to share it, a delivery or appointment notice with no link and no fee, a bank alert that sends them to the number on their card or the official app, or a friend asking for a small amount for something shared. Say "suspicious" only when there's a concrete reason to check another way, and "scam" when the message pushes them to pay, log in, share a code or move money."""
 
 
 def _user(text: str, analysis: dict) -> str:
@@ -49,7 +50,7 @@ class OllamaProvider:
         self.host, self.model = host.rstrip("/"), model
 
     def structured(self, system: str, user: str, schema, timeout: int = 120, temperature: float = 0.1):
-        body = {"model": self.model, "stream": False, "think": False, "format": schema.model_json_schema(),
+        body = {"model": self.model, "stream": False, "think": os.getenv("OLLAMA_THINK", "0") == "1", "format": schema.model_json_schema(),
                 "options": {"temperature": temperature},
                 "messages": [{"role": "system", "content": system},
                              {"role": "user", "content": user + "\nReply only with JSON."}]}
