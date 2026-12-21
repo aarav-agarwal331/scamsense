@@ -53,7 +53,7 @@ message / screenshot ──► tesseract.js in the browser (screenshot never lea
 | Holdout (24) | v2.0 rules after review round 1 (+2 families) | 1.00 | 0.36 | 0.53 |
 | Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 1 | 0.88 | 1.00 | 0.93 |
 | Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 3 (current build) | 0.93 | 1.00 | 0.97 |
-| Holdout (24) | v2.0 rules, current build | 1.00 | 0.50 | 0.67 |
+| Holdout (24) | v2.0 rules, current build | 1.00 | 0.57 | 0.73 |
 | Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 4 | 0.93 | 1.00 | 0.97 |
 | Holdout (24) | v2.0 + qwen3:8b, thinking, after round 5 | 1.00 | 0.93 | 0.96 |
 | Holdout (24) | v2.0 + qwen3:8b, thinking, current build (after round 6) | 0.88 | 1.00 | 0.93 |
@@ -79,7 +79,7 @@ uvicorn app.main:app --reload    # open http://localhost:8000
 ```
 Force a mode with `SCAMSENSE_PROVIDER=claude|ollama|rules`. Turn off the domain-age lookup with `SCAMSENSE_RDAP=0`.
 
-Tests: `pytest -q` (112 Python tests) and `node --test tests/js` (10 JS tests for the red-pen geometry and sparring score).
+Tests: `pytest -q` (117 Python tests) and `node --test tests/js` (10 JS tests for the red-pen geometry and sparring score).
 
 Deploy: `vercel deploy` (config in `vercel.json`, set `ANTHROPIC_API_KEY` in the project's environment), or `docker build -t scamsense . && docker run -p 8000:8000 scamsense`.
 
