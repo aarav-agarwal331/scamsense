@@ -187,12 +187,12 @@ async function render(text, { verdict: v, analysis: a }, isExample, words, again
   if (sc) { $("scriptName").textContent = sc.name; $("scriptWhy").textContent = sc.explain; }
   $("type").hidden = !$("script").hidden;   // the script match says it better than the model's label
   // numbered notes match the red numbers on the message; link warnings get the full reason
-  const seen = new Set();
+  const seen = new Map();   // kind -> the note number that explained it first
   const notes = numbered.map((f, i) => {
     const li = el("li"); li.append(el("span", null, String(i + 1)));
     const body = el("div");
-    if (seen.has(f.kind) && f.kind !== "link") { body.append(el("q", null, f.text), ` The same trick again: ${f.why.charAt(0).toLowerCase() + f.why.slice(1)}.`); li.append(body); return li; }
-    seen.add(f.kind);
+    if (seen.has(f.kind) && f.kind !== "link") { body.append(el("q", null, f.text), ` Same trick as ${seen.get(f.kind)}.`); li.classList.add("again"); li.append(body); return li; }
+    seen.set(f.kind, i + 1);
     body.append(el("q", null, f.text), " " + f.why.replace(/^Suspicious link: it /, "This link ") + ".");
     if (f.kind === "link" && !isExample) {
       const b = el("button", "linkish xbtn", "X-ray where it goes"); b.type = "button";

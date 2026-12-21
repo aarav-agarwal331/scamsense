@@ -252,3 +252,8 @@ def test_keywords_alone_cant_end_the_game_when_the_model_is_there():
     assert spar.turn("grandkid", h, provider=FakeModel(move="stalling"))["over"] == "lost"
     h[-1]["text"] = "Okie dokie, purchasing them as we speak"
     assert spar.turn("grandkid", h, provider=FakeModel(move="fell_for_it"))["over"] == "lost"
+
+
+def test_round10_a_give_away_phrased_as_a_question_can_lose():
+    h = [{"who": "scammer", "text": "I need $500 in Apple gift cards"}, {"who": "you", "text": "Wiring it through Western Union this afternoon, what name do I put down?"}]
+    assert spar.turn("grandkid", h, provider=FakeModel(move="fell_for_it"))["over"] == "lost"

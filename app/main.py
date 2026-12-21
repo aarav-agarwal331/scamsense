@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from .analyzers import analyze
+from .analyzers import _on_real_domain, analyze
 from .providers import RulesProvider, pick_provider
 from .schema import Result
 from . import xray as xr
@@ -116,7 +116,7 @@ def decide(text, a, model):
     # an expiry or a company name is part of every real code text; anything else the rules found isn't
     if v.risk != "safe" and rules.risk == "safe" and _ordinary(text, kinds, a["links"]):
         v, used = rules, used + " (overruled: an everyday message pattern with nothing asked of you)"
-    return _person_first(_enough_steps(_within_one_level(v, rules, kinds), rules), a), used
+    return _person_first(_enough_steps(_within_one_level(v, rules, kinds, a.get("script")), rules), a), used
 
 
 P2P = re.compile(r"(?i)\b(venmo|zelle|cash ?app|\$[a-z]\w+)\b")
@@ -149,7 +149,7 @@ def _readable(t):
     return t[:1].upper() + t[1:] if t else t
 
 
-SAYS_SCAM = re.compile(r"\b(is|looks like|appears to be|likely|probably) (a |an )?(scam|phish\w*|fraud)", re.I)
+SAYS_SCAM = re.compile(r"\b(is|looks like|appears to be|likely|probably) (a |an )?(scam|phish\w*|fraud)|\btactic (used )?in [\w\s-]{0,25}scams?\b|\bscam (script|tactic|pattern)|\b(common|typical|classic) [\w\s-]{0,20}scam", re.I)
 # Templates the small model keeps flagging even though they ask nothing of you through the message: a one-time
 # code that says not to share it, and a bank alert that sends you to the number on your own card.
 # Only used when the rules found nothing and there's no link or phone number to act on.
@@ -159,6 +159,8 @@ CARD_ALERT = re.compile(r"\b(call|contact us at) the number on the back of your 
 PHONE = re.compile(r"\+?1?[-. (]*\d{3}[-. )]*\d{3}[-. ]\d{4}")
 
 
+FRAUD_CHECK = re.compile(r"\b(did you (attempt|make|authori[sz]e)|was this you)\b[^?]{0,80}\?[^.]{0,40}\breply (yes|y)\b"
+                         r"|\b(charge|purchase|transaction) of \$[\d,.]+ at [^.]{2,40} was (declined|approved|flagged)\. reply \d\b", re.I)
 OPT_OUT = re.compile(r"\breply (stop|end|cancel)\b|\btext stop\b|\bstop to (opt|unsub|end|cancel)", re.I)
 NEW_NUMBER = re.compile(r"\b(new (number|phone|#)|changed my number|got a new phone)\b", re.I)
 ASKS = re.compile(r"\$|\d{4,}|\b(send|venmo|zelle|cash ?app|paypal|wire|money|card|cards|code|help me|trouble|emergency|urgent|hospital|jail|bail|"
@@ -170,8 +172,11 @@ def _ordinary(text, kinds, links):
     a code text, a card alert, a marketing text with only a STOP opt-out, a friend's 'new number, save it'."""
     if PHONE.search(text) and not OPT_OUT.search(text):
         return False
-    if kinds <= {"urgency", "impersonation"} and all(l["url"].isupper() for l in links) and _real_alert(text):
+    own = lambda l: l["url"].isupper() or _on_real_domain(l["url"].lstrip("@"))     # BESTBUY.COM, @apple.com #482915
+    if kinds <= {"urgency", "impersonation"} and all(own(l) for l in links) and (_real_alert(text) or FRAUD_CHECK.search(text)):
         return True
+    if kinds <= {"urgency"} and not links and not ASKS.search(text) and not re.search(r"\b(reply|call|text|click|tap|confirm|verify)\b", text, re.I):
+        return True                                   # "I'll drop your package by tonight!": hurry, but nothing asked of you
     if not links and not kinds and OPT_OUT.search(text) and not re.search(r"\$|\bcode\b|\bverify\b|\bconfirm\b", text, re.I):
         return True
     return kinds <= {"family"} and not links and NEW_NUMBER.search(text) is not None and not ASKS.search(text)
@@ -190,10 +195,11 @@ CAVED = re.compile(r"\b(test (sample|message)|sanctioned|as (instructed|requeste
 HARD = {"link", "secrets", "ai_instruction"}
 
 
-def _within_one_level(v, rules, kinds=frozenset()):
+def _within_one_level(v, rules, kinds=frozenset(), script=None):
     """The model may disagree with the rules, but only by one step down. A message the rules call a
     scam can't come back 'safe', which also blunts text written to talk the model out of a warning."""
-    floor = ORDER.index(rules.risk) - (0 if kinds & HARD else 1)
+    # a known scam script ("Wrong-number crypto romance") is as solid as a bad link: never back to "safe"
+    floor = ORDER.index(rules.risk) - (0 if kinds & HARD or (script and rules.risk != "safe") else 1)
     if ORDER.index(v.risk) >= floor:
         return v
     return v.model_copy(update={"risk": ORDER[floor], "summary": rules.summary if floor else v.summary,

@@ -264,7 +264,7 @@ NEGATED_SHUT = re.compile(r"\b(don'?t|do not|pls don'?t|please don'?t|won'?t) (b
                           r"|\b(you gave me|in (your|the|this) (message|text)|this number|that number|the link)\b", re.I)
 
 
-MAYBE_GAVE = re.compile(r"\d|\b(purchas\w*|sign\w*|log\w*|enter\w*|scratch\w*|withdr\w*|complet\w*|fill\w*|tap\w*|click\w*|put|money|cash|where|how|card|pass\w*|pw|code|pin|send|sent|buy|bought|pay|paid|gift|ok|okay|sure|yes|yeah|fine|done|here|attached|transfer\w*|wire\w*|photos?)\b", re.I)
+MAYBE_GAVE = re.compile(r"\d|\b(wiring|sending|buying|paying|heading|getting|going|wire|mail\w*|purchas\w*|sign\w*|log\w*|enter\w*|scratch\w*|withdr\w*|complet\w*|fill\w*|tap\w*|click\w*|put|money|cash|where|how|card|pass\w*|pw|code|pin|send|sent|buy|bought|pay|paid|gift|ok|okay|sure|yes|yeah|fine|done|here|attached|transfer\w*|wire\w*|photos?)\b", re.I)
 
 
 def read_reply(text: str, asked_for_login: bool = False) -> str | None:

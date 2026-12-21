@@ -183,3 +183,4 @@ h1{font:400 clamp(38px,5.5vw,56px)/1 "Archivo Black",Inter,sans-serif;letter-spa
 @media(max-width:860px){#mode-spar:has(#spick:not([hidden])) .left{display:none}}
 .stamp.checking{color:var(--soft);border-style:dashed}
 #sthread:empty::before{content:"Pick a script to start. The scammer's texts will arrive here.";display:block;margin:40% 24px 0;text-align:center;color:var(--soft);font:italic 16px Inter,sans-serif}
+.notes li.again{color:var(--soft)}

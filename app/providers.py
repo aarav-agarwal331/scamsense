@@ -65,7 +65,8 @@ class OllamaProvider:
 
     def judge(self, text: str, analysis: dict) -> Verdict:
         # Verdicts think first (holdout recall 0.64 -> 0.93 with qwen3:8b); sparring stays fast.
-        return self.structured(SYSTEM, _user(text, analysis), Verdict, think=os.getenv("OLLAMA_THINK", "1") == "1")
+        # capped: a stalled local model falls back to the rules instead of holding the request for minutes
+        return self.structured(SYSTEM, _user(text, analysis), Verdict, timeout=60, think=os.getenv("OLLAMA_THINK", "1") == "1")
 
 
 class RulesProvider:
@@ -77,6 +78,11 @@ class RulesProvider:
         "payment": "No real company or government agency asks to be paid in gift cards, crypto or wire transfers.",
         "secrets": "Never share a code or password someone texts you about — real companies never ask for it.",
         "family": "Call the family member on the number you already have for them before doing anything.",
+        "investment": "Don't keep chatting. A stranger who texts the 'wrong number' and then gets friendly usually pitches crypto or an investment later. Block the number.",
+        "job": "Real employers don't hire by text or move you to Telegram or WhatsApp, and never ask you to pay or 'top up' first.",
+        "threat": "Police, courts and utilities don't threaten arrest or a shut-off by text. Check with them using the number on a bill or their official site.",
+        "callback": "Don't call the number in the message. If you're worried, use the number on the company's website or your card.",
+        "prepay": "Don't pay a deposit or fee before you've seen the item or the place in person.",
     }
 
     def judge(self, text: str, analysis: dict) -> Verdict:
@@ -87,12 +93,14 @@ class RulesProvider:
                   if not (f["kind"] == "payment" and re.fullmatch(r"(?i)venmo|zelle|cash ?app", f["text"]))}
         if risk == "safe" and strong & {"threat", "secrets", "payment", "ai_instruction", "link", "prepay", "investment"}:
             risk = "suspicious"         # never a green light next to a threat, a code request, a payment ask or a bad link
+        if risk == "safe" and "impersonation" in strong and strong & {"job", "move_chat"}:
+            risk = "suspicious"         # "Amazon HR here … add our recruiter on Telegram"
         seen, flags = set(), []
         for f in analysis["findings"]:
             if f["kind"] not in seen:
                 seen.add(f["kind"])
                 flags.append(f'{f["why"]}: "{f["text"]}"')
-        todo = [self.ADVICE[k] for k in ("link", "payment", "secrets", "family") if k in seen] or \
+        todo = [self.ADVICE[k] for k in ("link", "family", "payment", "secrets", "investment", "job", "threat", "callback", "prepay") if k in seen][:3] or \
                ["If you're unsure, contact the sender through a number or website you already trust.",
                 "Never share a code, password or card number by text, even with someone who says they're from the company."]
         summary = {"scam": "This message has several signs of a scam. Don't act on it.",

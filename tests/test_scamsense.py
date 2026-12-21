@@ -265,3 +265,31 @@ def test_round9_everyday_templates_stay_safe_when_the_model_is_jumpy(monkeypatch
     monkeypatch.setattr(main.provider, "judge", lambda *a: Verdict(risk="suspicious", scam_type="x", summary="Could be a scam.", red_flags=[],
                         what_to_do=["a", "b"], safe_reply="", family_alert=""))
     assert client.post("/api/check", json={"text": text}).json()["verdict"]["risk"] == "safe"
+
+
+def _jumpy(monkeypatch, risk="suspicious", summary="Could be a scam."):
+    import app.main as main
+    from app.schema import Verdict
+    monkeypatch.setattr(main.provider, "judge", lambda *a: Verdict(risk=risk, scam_type="x", summary=summary, red_flags=[],
+                        what_to_do=["a", "b"], safe_reply="", family_alert=""))
+
+
+def test_round10_a_known_scam_script_never_comes_back_safe(monkeypatch):
+    _jumpy(monkeypatch, risk="safe", summary="This is a common tactic in investment scams to build trust.")
+    t = "Hey is this Linda? We met at the wine tasting last weekend. Oh sorry, wrong number! You seem nice though, what do you do for work?"
+    assert client.post("/api/check", json={"text": t}).json()["verdict"]["risk"] != "safe"
+
+
+@pytest.mark.parametrize("text", ["Your Apple ID code is: 482915. Don't share it with anyone. @apple.com #482915",
+                                  "Bank of America: Did you attempt a $1,203.44 purchase at BESTBUY.COM? Reply YES or NO. To stop alerts reply STOP.",
+                                  "Hey it's Dana from next door, your package got left on my porch by mistake. I'll drop it by tonight!"])
+def test_round10_real_templates_stay_safe(monkeypatch, text):
+    _jumpy(monkeypatch)
+    assert client.post("/api/check", json={"text": text}).json()["verdict"]["risk"] == "safe"
+
+
+def test_round10_rules_only_cases():
+    q = lambda t: client.post("/api/check?quick=1", json={"text": t}).json()
+    assert q("Hello! Amazon HR here. Remote role reviewing products, $350/day, no experience needed. Reply YES and add our recruiter on Telegram @amz_hr_jess")["verdict"]["risk"] != "safe"
+    a = q("Grandpa it's Tyler, new phone. need $900 for a lawyer by tonight and mom can't know")["analysis"]
+    assert "family" in {f["kind"] for f in a["findings"]}
