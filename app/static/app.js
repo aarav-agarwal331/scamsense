@@ -162,9 +162,12 @@ async function render(text, { verdict: v, analysis: a }, isExample, words, again
   }
   // the rules alone can only say they found nothing they know, not that a message is safe
   const rulesOnly = v.risk === "safe" && /rule check only/.test(v.scam_type || "");
-  $("stamp").hidden = false; $("stamp").className = "stamp " + v.risk; $("stamp").textContent = rulesOnly ? "NO SIGNS" : STAMP[v.risk];
+  // while the AI is still reading, a clean rule check must not look like a green light
+  const waiting = rulesOnly && !again && !isExample && window.ScamSenseModel !== "rules";
+  $("stamp").hidden = false; $("stamp").className = "stamp " + (waiting ? "checking" : v.risk); $("stamp").textContent = waiting ? "CHECKING" : rulesOnly ? "NO SIGNS" : STAMP[v.risk];
+  document.querySelector(".alert").hidden = waiting;
   $("stamp").style.animation = "none"; void $("stamp").offsetWidth; $("stamp").style.animation = "";
-  $("summary").textContent = rulesOnly ? "No scam signs we know of." : HEAD[v.risk];
+  $("summary").textContent = waiting ? "Nothing our quick checks know of. The AI is still reading it, so hold off for a moment." : rulesOnly ? "No scam signs we know of." : HEAD[v.risk];
   // models like to open by repeating the verdict ("This is a scam."); the headline already says it
   $("why").textContent = v.summary.replace(/^(this (message )?(is|looks like|appears to be) (almost certainly |very likely |likely |probably |definitely )?(a scam|safe|suspicious|fine|legitimate)[^.!]*[.!]\s*)/i, "") || v.summary;
   $("type").textContent = v.scam_type && !/^(none|unknown)/i.test(v.scam_type) ? "Looks like: " + v.scam_type : "";

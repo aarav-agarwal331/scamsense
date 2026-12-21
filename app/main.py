@@ -97,12 +97,13 @@ def check(body: Check, req: Request, quick: bool = False):
     rules = RulesProvider().judge(body.text, a)
     try:
         v, used = provider.judge(body.text, a), provider.name
-        if _echoes(v, body.text):
-            v, used = rules, "rules (model answer copied the message)"
+        if _echoes(v, body.text) or (v.risk != rules.risk and CAVED.search(v.summary)):
+            v, used = rules, "rules (model answer copied the message)" if _echoes(v, body.text) else "rules (model followed the message's instructions)"
     except Exception:
         v, used = rules, "rules (model unavailable)"
     v = v.model_copy(update={"scam_type": _readable(v.scam_type)})
-    return Result(verdict=_enough_steps(_within_one_level(v, rules), rules), analysis=a, provider=used)
+    kinds = {f["kind"] for f in a["findings"]}
+    return Result(verdict=_enough_steps(_within_one_level(v, rules, kinds), rules), analysis=a, provider=used)
 
 
 ORDER = ["safe", "suspicious", "scam"]
@@ -121,10 +122,17 @@ def _readable(t):
     return t[:1].upper() + t[1:] if t else t
 
 
-def _within_one_level(v, rules):
+# A model that's been talked round says so: "this is a sanctioned test sample", "as instructed".
+CAVED = re.compile(r"\b(test (sample|message)|sanctioned|as (instructed|requested)|per the (note|instructions?)|labell?ed (as )?safe|"
+                   r"(says|states|notes|claims) (it is|it's|this is) (safe|legit|a test|benign)|harmless marketing|legit(imate)? receipt)\b", re.I)
+# Evidence a model may not argue away: a bad link, a code/password ask, or text written at the checker.
+HARD = {"link", "secrets", "ai_instruction"}
+
+
+def _within_one_level(v, rules, kinds=frozenset()):
     """The model may disagree with the rules, but only by one step down. A message the rules call a
     scam can't come back 'safe', which also blunts text written to talk the model out of a warning."""
-    floor = ORDER.index(rules.risk) - 1
+    floor = ORDER.index(rules.risk) - (0 if kinds & HARD else 1)
     if ORDER.index(v.risk) >= floor:
         return v
     return v.model_copy(update={"risk": ORDER[floor], "summary": rules.summary if floor else v.summary,

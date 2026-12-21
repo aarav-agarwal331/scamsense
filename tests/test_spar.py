@@ -87,7 +87,7 @@ def test_model_cannot_hand_out_a_win_or_an_unfounded_loss():
 
 
 def test_model_can_catch_a_give_away_the_rules_missed():
-    h = [{"who": "scammer", "text": "send the code"}, {"who": "you", "text": "ok check ur phone"}]
+    h = [{"who": "scammer", "text": "send the code"}, {"who": "you", "text": "ok it should be there now"}]
     assert spar.turn("robux", h, provider=FakeModel(move="fell_for_it"))["over"] == "lost"
     assert spar.turn("robux", h, provider=FakeModel(move="stalling"))["over"] is None
 
@@ -204,3 +204,8 @@ def test_a_reply_set_after_round5():
     assert spar.turn("grandkid", h("got em, scratching the backs now"))["over"] == "lost"
     assert spar.turn("toll", h("Done talking to you."))["over"] is None
     assert spar.turn("robux", [{"who": "scammer", "text": "whats ur password"}, {"who": "you", "text": "whatever dude"}])["over"] is None
+
+
+def test_idioms_are_not_give_aways():
+    assert not spar.gave_away("bro I'll pay u back when pigs fly lol")
+    assert spar.gave_away("Grabbed three of the Apple ones from Kroger, want me to snap them?")
