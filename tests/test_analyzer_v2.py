@@ -54,3 +54,14 @@ def test_new_tactics():
     assert "move_chat" in kinds("Add me on WhatsApp to learn more")
     assert "investment" in kinds("Oh wrong number haha, I work in crypto")
     assert "upgrade" in kinds("your account needs to be upgraded to business first")
+
+
+def test_refund_callback_and_fake_seller_families():
+    a = analyze("Amazon: a purchase of iPhone 17 Pro for $1,299 was placed on your account. To cancel, call us at 1-888-555-0199 immediately.")
+    assert a["script"]["name"] == "Refund / tech-support callback" and a["level"] == "high"
+    b = analyze("PS5 is still available, $150. Send the money first via Zelle and I'll ship it after you pay")
+    assert b["script"]["name"] == "Fake seller" and b["level"] != "low"
+
+
+def test_real_appointment_with_a_phone_number_is_fine():
+    assert analyze("Reminder: dental appointment Tue at 10:30 AM. Reply C to confirm or call 555-0123 to reschedule.")["level"] == "low"
