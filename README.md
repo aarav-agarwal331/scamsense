@@ -1,44 +1,74 @@
-# 🛡️ ScamSense
+# ScamSense
 
-**Paste a weird text, email or DM. ScamSense tells you in plain words whether it's a scam, what gave it away, and what to do instead. Then it writes a warning you can send to your family.**
+**Paste a weird text, or drop the screenshot. ScamSense marks up the scam in red pen, the way a teacher marks homework, tells you in plain words what to do instead, and lets you practise on an AI scammer before a real one finds you.**
 
-Built for GenHacks, in the *AI, Agentic Systems, Cybersecurity & Dev Tools* track.
+v2.0 was built during the *checkpoint x lineage* week: **[PATCH_NOTES.md](PATCH_NOTES.md)** has the full v1 → v2 changelog with before/after screenshots.
+
+![ScamSense v2: a screenshot of a Robux scam DM, marked up in red pen](docs/patch/v2-screenshot.png)
 
 ## The problem
-Americans reported $12.5 billion lost to fraud in 2024 (FTC), and most of it started with a text, email or call. Older adults lose the most when they are scammed, and teens get hit by gaming scams like "free Robux". Most scams follow the same few scripts, but you have to spot them in the 10 seconds before you tap.
+Americans reported $12.5 billion lost to fraud in 2024 (FTC), and most of it started with a text, email or call. Older adults lose the most per scam. Teens get hit by "free Robux" and fake-trade scams. Most scams follow the same few scripts, but you have to spot them in the 10 seconds before you tap.
 
 ## What it does
-- **Highlights the exact words** that are red flags: pressure tactics, gift-card or crypto payment requests, requests for codes or passwords, "Hi Grandma, new number" scripts, fake prizes, and failed-delivery stories.
-- **Inspects every link** without opening it. It catches look-alike domains (`paypa1.com`), brand names on the wrong domain (`roblox-gift.xyz`), link shorteners, bare IP addresses, punycode lookalikes, risky domain endings and insecure http.
-- **Gives a verdict in plain language** (scam / be careful / looks okay), with 2–4 safe next steps. It never tells you to use a link or number from the message itself.
-- **Writes a warning for your family**, ready to copy and forward.
+| | |
+|---|---|
+| **1. Check a message** | Paste a text, or **drop, paste or pick a screenshot** (the way people actually get scams). The red-flag words are looped right on the image, the message is matched to one of **9 known scam scripts** ("Unpaid toll text", "Grandparent / new number"…), and you get a plain verdict, 2–4 safe next steps, and a warning to forward to family. |
+| **2. X-ray a link** | Paste a link and the server follows it **for** you: every redirect, meta refresh and JavaScript redirect (read, never run), up to 8 hops. It then reads the landing page: does it have a password box or a card form, does it claim to be a brand it isn't, and how many days old is the domain. |
+| **3. Spar with a scammer** | The AI plays a scammer running a real script (grandparent "new number", unpaid toll, free Robux). On each message you tap the words you think are tricks, then press **Mark it**: solid red loop = spotted (+10), dashed = missed, pencil strike = wrong guess (−2). Get out the safe way for +30. |
 
 ## How it works
 ```
-message ──► analyzers.py (deterministic)                         ──► highlighted red flags + link warnings
-                │  regex red-flag library · URL inspector · combo scoring
-                ▼
-        AI judge (Claude / local Ollama) ◄── message + evidence ──► structured Verdict JSON (Pydantic)
-                │  (no model available? → rule-based verdict, so it always works)
-                ▼
-          FastAPI ──► web UI
+message / screenshot ──► tesseract.js in the browser (screenshot never leaves the device)
+        │                       └─ OCR words + boxes ─┐
+        ▼                                             ▼
+  analyzers.py  (deterministic)              redpen.js maps each finding's
+   17 tactic rules · URL inspector            characters to word boxes and
+   · 9 scam-script families · scoring         draws hand-made loops on the image
+        │
+        ▼
+  AI judge (Claude, or a local Ollama model) ◄── message + evidence ──► Verdict JSON (Pydantic)
+        │  no model? → rule-based verdict, so it always works
+        ▼
+  FastAPI ──► /api/check  /api/xray  /api/spar ──► web UI (vanilla JS)
 ```
-- **Evidence first, then AI.** Fixed rules find the red flags and their exact positions, so every highlight can be reproduced and explained. The AI weighs that evidence the way a person would. It can overrule over-eager rules, so a real bank alert that says "urgent" isn't flagged, and it writes the explanation and advice.
-- **Structured output.** The model must return JSON that matches a schema, so the UI never shows broken text.
-- **Works without AI or the internet.** If no model is available, a rule-based verdict takes over. With Ollama, messages never leave your computer, which matters when people paste private texts.
+- **Evidence first, then AI.** Fixed rules find the red flags and their exact positions, so every mark can be reproduced and explained. The model weighs that evidence the way a person would, catches what rules miss, writes the explanation, and can overrule over-eager rules.
+- **Link X-ray is built to be pointed at by strangers.** Only http/https on ports 80/443. Every hop's DNS answer is checked, and if any address is private, loopback, link-local, carrier-grade NAT, multicast or cloud metadata, that hop is refused. The connection is pinned to the checked IP (with the real Host header and TLS SNI), so DNS can't be rebound between the check and the request. No cookies, 5 s timeouts, a 15 s budget per link, a 512 KB read cap and a per-client rate limit. See [`app/xray.py`](app/xray.py) and the 28 tests in [`tests/test_xray.py`](tests/test_xray.py).
+- **Sparring can't be gamed by the model.** Wins and losses come from fixed rules on your reply. The model's tactic quotes only count if they really appear in its message, and the scammer is told to use only `.example` links and 555 numbers.
+- **Works without AI or internet.** With no model, the rule-based verdict and scripted sparring lines take over. With Ollama, messages never leave your computer.
+
+## Does it work? (eval)
+`eval/messages.jsonl` holds 52 labelled messages (30 scams across 10 families; 22 real ones picked to be tricky, such as 2FA codes, real bank alerts, and a kid with a new phone). `eval/holdout.jsonl` holds 24 more, **written after the v2 rules were frozen and never tuned on**. "Flagged" means a verdict of suspicious or scam.
+
+| Set | System | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Tuning (52) | v1.0 rules | 0.95 | 0.70 | 0.81 |
+| Tuning (52) | v2.0 rules | 1.00 | 1.00 | 1.00 |
+| Tuning (52) | v2.0 + qwen3:8b, fast mode | 1.00 | 1.00 | 1.00 |
+| **Holdout (24)** | v1.0 rules | 1.00 | 0.14 | 0.25 |
+| **Holdout (24)** | v2.0 rules | 1.00 | 0.21 | 0.35 |
+| **Holdout (24)** | v2.0 + qwen3:8b, fast mode (`OLLAMA_THINK=0`) | 0.82 | 0.64 | 0.72 |
+| **Holdout (24)** | **v2.0 + qwen3:8b, thinking (default)** | **0.87** | **0.93** | **0.90** |
+
+All model rows use a local 8-billion-parameter model on a laptop. The hosted build uses Claude, which we expect to do at least as well, but we haven't measured it, so it isn't in the table. The holdout's remaining misses: a "call the Coinbase security desk" alert (a missed scam), plus a real Microsoft code and a real Capital One "reply 1 or 2" alert (false alarms).
+
+The tuning set shows the rules got better. The holdout shows the honest picture: rules on their own miss most scams they weren't written for, and the model is what makes ScamSense work on new ones. That's why the rules are the evidence and the model makes the call. Reproduce with `python eval/run_eval.py --set holdout --provider ollama`.
 
 ## Run it
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-ollama pull qwen3:8b        # optional: local AI (or: ant auth login / ANTHROPIC_API_KEY for Claude)
-uvicorn app.main:app --reload  # open http://localhost:8000
+ollama pull qwen3:8b             # optional: local AI (or set ANTHROPIC_API_KEY for Claude)
+uvicorn app.main:app --reload    # open http://localhost:8000
 ```
-Force a mode with `SCAMSENSE_PROVIDER=claude|ollama|rules`. Run the tests with `pytest -q`.
+Force a mode with `SCAMSENSE_PROVIDER=claude|ollama|rules`. Turn off the domain-age lookup with `SCAMSENSE_RDAP=0`.
+
+Tests: `pytest -q` (50 Python tests) and `node --test tests/js` (9 JS tests for the red-pen geometry and sparring score).
+
+Deploy: `vercel deploy` (config in `vercel.json`, set `ANTHROPIC_API_KEY` in the project's environment), or `docker build -t scamsense . && docker run -p 8000:8000 scamsense`.
 
 ## Built with
-Python, FastAPI, Pydantic, vanilla JS/CSS, Anthropic Claude API, Ollama.
-AI disclosure: we used Claude (Anthropic) as a coding assistant, and Claude or Ollama models power the verdicts. The team reviewed and tested every part and can explain all of it.
+Python, FastAPI, Pydantic, httpx, tesseract.js, vanilla JS/CSS/SVG, Anthropic Claude API, Ollama.
+AI disclosure: we used Claude (Anthropic) as a coding assistant, and Claude or Ollama models power the verdicts and the sparring scammer. We reviewed and tested every part and can explain all of it.
 
 ## License
 MIT

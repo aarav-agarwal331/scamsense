@@ -49,8 +49,8 @@ class OllamaProvider:
     def __init__(self, host: str, model: str):
         self.host, self.model = host.rstrip("/"), model
 
-    def structured(self, system: str, user: str, schema, timeout: int = 120, temperature: float = 0.1):
-        body = {"model": self.model, "stream": False, "think": os.getenv("OLLAMA_THINK", "0") == "1", "format": schema.model_json_schema(),
+    def structured(self, system: str, user: str, schema, timeout: int = 180, temperature: float = 0.1, think: bool = False):
+        body = {"model": self.model, "stream": False, "think": think, "format": schema.model_json_schema(),
                 "options": {"temperature": temperature},
                 "messages": [{"role": "system", "content": system},
                              {"role": "user", "content": user + "\nReply only with JSON."}]}
@@ -60,7 +60,8 @@ class OllamaProvider:
             return schema.model_validate_json(json.load(r)["message"]["content"])
 
     def judge(self, text: str, analysis: dict) -> Verdict:
-        return self.structured(SYSTEM, _user(text, analysis), Verdict)
+        # Verdicts think first (holdout recall 0.64 -> 0.93 with qwen3:8b); sparring stays fast.
+        return self.structured(SYSTEM, _user(text, analysis), Verdict, think=os.getenv("OLLAMA_THINK", "1") == "1")
 
 
 class RulesProvider:
