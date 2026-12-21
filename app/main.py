@@ -19,6 +19,21 @@ class Check(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
 
 
+_hits: dict = defaultdict(deque)
+
+
+def _rate_limit(req: Request, per_min: int, bucket: str):
+    """Per-client cap for the endpoints that cost something (model calls, X-ray's real requests).
+    In memory, so it's per instance: enough to stop a stuck script, not a determined attacker."""
+    who = (req.headers.get("x-forwarded-for", "").split(",")[0].strip() or (req.client.host if req.client else "?"))
+    q, now = _hits[(bucket, who)], time.monotonic()
+    while q and now - q[0] > 60:
+        q.popleft()
+    if len(q) >= per_min:
+        raise HTTPException(429, "Slow down a little: try again in a minute.")
+    q.append(now)
+
+
 @app.get("/api/health")
 def health():
     return {"provider": provider.name}
@@ -36,7 +51,8 @@ def example():
 
 
 @app.post("/api/check", response_model=Result)
-def check(body: Check):
+def check(body: Check, req: Request):
+    _rate_limit(req, 30, "check")
     a = analyze(body.text)
     try:
         v, used = provider.judge(body.text, a), provider.name
@@ -49,23 +65,9 @@ class XrayIn(BaseModel):
     url: str = Field(min_length=3, max_length=2000)
 
 
-_hits: dict = defaultdict(deque)
-
-
-def _rate_limit(req: Request, per_min: int = 20):
-    """Link X-ray makes real requests, so cap it per client (in memory; fine for one instance)."""
-    who = (req.headers.get("x-forwarded-for", "").split(",")[0].strip() or (req.client.host if req.client else "?"))
-    q, now = _hits[who], time.monotonic()
-    while q and now - q[0] > 60:
-        q.popleft()
-    if len(q) >= per_min:
-        raise HTTPException(429, "Slow down a little: try again in a minute.")
-    q.append(now)
-
-
 @app.post("/api/xray")
 def xray(body: XrayIn, req: Request):
-    _rate_limit(req)
+    _rate_limit(req, 20, "xray")
     return xr.xray(body.url)
 
 
@@ -92,7 +94,7 @@ def spar_scripts():
 
 @app.post("/api/spar")
 def spar(body: SparIn, req: Request):
-    _rate_limit(req, per_min=40)
+    _rate_limit(req, 40, "spar")
     return sp.turn(body.script, [h.model_dump() for h in body.history], provider)
 
 

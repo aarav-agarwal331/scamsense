@@ -1,0 +1,7 @@
+.venv
+.pytest_cache
+data
+eval
+tests
+tools
+docs
