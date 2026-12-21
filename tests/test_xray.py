@@ -154,3 +154,24 @@ def test_api_rate_limit_and_validation():
                       headers={"x-forwarded-for": f"1.2.3.{i}, 8.8.8.8"}).status_code for i in range(22)]
     assert spoofed[-1] == 429
     assert c.get("/api/xray/sample").json()["verdict"] == "dangerous"
+
+
+def test_gzip_bomb_is_capped_after_decompression():
+    import gzip
+    bomb = gzip.compress(b"<title>x</title>" + b"A" * (50 * 1024 * 1024))     # 50 MB of A's, ~50 KB on the wire
+    t = httpx.MockTransport(lambda req: httpx.Response(200, headers={"content-type": "text/html", "content-encoding": "gzip"},
+                                                          stream=httpx.ByteStream(bomb)))
+    status, _, body = xr._fetch("https://bomb.example/", "93.184.216.34", "bomb.example", t, deadline=xr.time.monotonic() + 5)
+    assert status == 200 and len(body) <= xr.READ_CAP and body.startswith("<title>x")
+
+
+def test_domain_age_cache_is_bounded(monkeypatch):
+    monkeypatch.setattr(xr, "_AGE_FILE", xr.Path("/nonexistent-dir/x.json"))
+    monkeypatch.setenv("SCAMSENSE_RDAP", "1")
+    monkeypatch.setattr(xr, "AGE_CACHE_MAX", 3)
+    xr._AGE_CACHE.clear()
+    monkeypatch.setattr(xr.httpx, "get", lambda *a, **k: type("R", (), {"json": lambda self: {"events": []}})())
+    for i in range(10):
+        xr.domain_age_days(f"d{i}.example")
+    assert len(xr._AGE_CACHE) == 3
+    xr._AGE_CACHE.clear()

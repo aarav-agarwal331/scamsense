@@ -9,7 +9,7 @@ Safety rules (this endpoint fetches URLs that strangers wrote, so it is an SSRF 
 - at most 8 hops, short timeouts, a 15 s budget for the whole chain, 512 KB read cap
 - GET only, no cookies kept, no JavaScript run (JS redirects are read as text, never executed)
 """
-import ipaddress, json, os, re, socket, time
+import ipaddress, itertools, json, os, re, socket, time, zlib
 from dataclasses import dataclass, field, asdict
 from html.parser import HTMLParser
 from pathlib import Path
@@ -20,6 +20,7 @@ from .analyzers import BRANDS, SHORTENERS, _registrable, inspect_url
 MAX_HOPS = 8
 READ_CAP = 512 * 1024
 BUDGET_S = 15.0
+AGE_CACHE_MAX = 5000
 UA = "Mozilla/5.0 (compatible; ScamSense-LinkXray/2.0; no cookies, no JavaScript)"
 METADATA = {ipaddress.ip_address("169.254.169.254"), ipaddress.ip_address("fd00:ec2::254"), ipaddress.ip_address("100.100.100.200")}
 NICE = {"paypal": "PayPal", "usps": "USPS", "ups": "UPS", "fedex": "FedEx", "irs": "IRS", "wellsfargo": "Wells Fargo",
@@ -198,6 +199,8 @@ def domain_age_days(reg: str, fetch=None) -> int | None:
                     born = ev["eventDate"][:10]
         except Exception:
             return None
+        if len(_AGE_CACHE) >= AGE_CACHE_MAX:          # strangers choose these domains: keep it bounded
+            _AGE_CACHE.pop(next(iter(_AGE_CACHE)))
         _AGE_CACHE[reg] = born
         try:
             _AGE_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -213,6 +216,27 @@ def _age(born: str | None) -> int | None:
     return max(0, int((time.time() - time.mktime(time.strptime(born, "%Y-%m-%d"))) // 86400))
 
 
+def _read_capped(r: httpx.Response, deadline: float) -> bytes:
+    """Read at most READ_CAP bytes *after* decompression, pulling compressed bytes ourselves so a
+    small gzip bomb can't expand into memory first."""
+    enc = r.headers.get("content-encoding", "").lower().strip()
+    d = zlib.decompressobj(16 + zlib.MAX_WBITS if enc == "gzip" else zlib.MAX_WBITS) if enc in ("gzip", "deflate") else None
+    if enc and not d:
+        return b""                      # br, zstd…: we asked for gzip/deflate only, so skip the page
+    out, raw = b"", 0
+    try:
+        chunks = r.iter_raw(16384)
+        first = next(chunks, b"")
+    except httpx.StreamConsumed:        # a response built in memory (the recorded sample, tests)
+        return r.content[:READ_CAP]
+    for chunk in itertools.chain([first], chunks):
+        raw += len(chunk)
+        out += d.decompress(chunk, READ_CAP - len(out)) if d else chunk[:READ_CAP - len(out)]
+        if len(out) >= READ_CAP or raw >= READ_CAP or time.monotonic() > deadline:
+            break
+    return out[:READ_CAP]
+
+
 def _fetch(url: str, ip: str, host: str, transport=None, deadline=0.0) -> tuple:
     p = urlsplit(url)
     netloc_ip = f"[{ip}]" if ":" in ip else ip
@@ -223,17 +247,15 @@ def _fetch(url: str, ip: str, host: str, transport=None, deadline=0.0) -> tuple:
     timeout = httpx.Timeout(min(5.0, left), connect=min(3.0, left))
     with httpx.Client(transport=transport, timeout=timeout, follow_redirects=False, verify=True, trust_env=False) as c:
         req = c.build_request("GET", pinned, headers={"Host": p.netloc.split("@")[-1], "User-Agent": UA,
-                                                       "Accept": "text/html,*/*;q=0.5", "Accept-Language": "en"},
+                                                       "Accept": "text/html,*/*;q=0.5", "Accept-Language": "en",
+                                                       "Accept-Encoding": "gzip, deflate"},
                               extensions={"sni_hostname": host})
         r = c.send(req, stream=True)
         try:
             body = b""
             if "html" in r.headers.get("content-type", "") or not r.headers.get("content-type"):
-                for chunk in r.iter_bytes():
-                    body += chunk
-                    if len(body) >= READ_CAP or time.monotonic() > deadline:
-                        break
-            return r.status_code, r.headers.get("location"), body[:READ_CAP].decode(r.encoding or "utf-8", "replace")
+                body = _read_capped(r, deadline)
+            return r.status_code, r.headers.get("location"), body.decode(r.encoding or "utf-8", "replace")
         finally:
             r.close()
 
