@@ -21,6 +21,9 @@ scripts.then(list => {
 });
 $("sagain").onclick = () => { $("spick").hidden = false; $("sboard").hidden = true; $("sthread").replaceChildren(); $("ssender").textContent = "Pick a script"; setCompose("off"); };
 
+// On phones the scoreboard sits below the chat, so mirror the tip and score inside the phone.
+new MutationObserver(() => { $("mtip").textContent = $("stip").textContent ? `${$("sscore").textContent} pts · ${$("stip").textContent}` : ""; })
+  .observe($("sboard"), { subtree: true, childList: true, characterData: true });
 function setCompose(mode) {   // off | mark | reply | wait
   $("smark").hidden = mode !== "mark";
   $("sform").hidden = $("squick").hidden = mode !== "reply";

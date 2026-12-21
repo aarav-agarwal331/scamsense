@@ -170,3 +170,6 @@ h1{font:400 clamp(38px,5.5vw,56px)/1 "Archivo Black",Inter,sans-serif;letter-spa
 .stampy{display:inline-block;margin:0 0 10px;font:400 26px/1 "Archivo Black",sans-serif;padding:8px 12px;border:4px double currentColor;border-radius:8px;transform:rotate(-5deg);animation:thud .35s ease-out both}
 .stampy.won{color:var(--green)}.stampy.outlasted{color:var(--amber)}.stampy.lost{color:var(--red)}
 .chip.small:hover{background:var(--ink);color:#fff}
+.mtip{display:none;margin:0;font-size:14px;font-weight:600}
+.mtip:empty{display:none!important}
+@media(max-width:860px){.mtip{display:block}.compose textarea{min-width:0}.chat{min-height:320px}}
