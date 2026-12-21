@@ -45,7 +45,8 @@ def main():
         os.environ["SCAMSENSE_PROVIDER"] = args.provider
         from app.providers import pick_provider
         prov = pick_provider()
-        systems[f"v2.0 + {prov.name}"] = lambda t: prov.judge(t, analyze(t)).risk != "safe"
+        from app.main import decide   # the same guards the app applies, not the raw model
+        systems[f"v2.0 + {prov.name}"] = lambda t: decide(t, analyze(t), prov)[0].risk != "safe"
     out = {}
     for name, fn in systems.items():
         preds = [fn(r["text"]) for r in rows]

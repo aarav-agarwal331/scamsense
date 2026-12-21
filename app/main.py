@@ -94,23 +94,29 @@ def check(body: Check, req: Request, quick: bool = False):
         r = RulesProvider().judge(body.text, a)
         return Result(verdict=_enough_steps(r, r), analysis=a, provider="rules (quick)")
     _rate_limit(req, 30, "check")
-    rules = RulesProvider().judge(body.text, a)
+    v, used = decide(body.text, a, provider)
+    return Result(verdict=v, analysis=a, provider=used)
+
+
+def decide(text, a, model):
+    """The full verdict pipeline: the model's answer, checked against the rules. eval/run_eval.py
+    scores this same function, so the numbers in the README are for what the app actually shows."""
+    rules = RulesProvider().judge(text, a)
     try:
-        v, used = provider.judge(body.text, a), provider.name
+        v, used = model.judge(text, a), model.name
         if v.risk == "safe" and SAYS_SCAM.search(v.summary):
             # "This message is likely a scam. You've already paid…": the summary and the verdict disagree
             v, used = rules.model_copy(update={"risk": max(rules.risk, "suspicious", key=ORDER.index)}), "rules (model contradicted itself)"
-        elif _echoes(v, body.text) or (v.risk != rules.risk and CAVED.search(v.summary)):
-            v, used = rules, "rules (model answer copied the message)" if _echoes(v, body.text) else "rules (model followed the message's instructions)"
+        elif _echoes(v, text) or (v.risk != rules.risk and CAVED.search(v.summary)):
+            v, used = rules, "rules (model answer copied the message)" if _echoes(v, text) else "rules (model followed the message's instructions)"
     except Exception:
         v, used = rules, "rules (model unavailable)"
     v = v.model_copy(update={"scam_type": _readable(v.scam_type)})
     kinds = {f["kind"] for f in a["findings"]}
     if v.risk != "safe" and rules.risk == "safe" and not a["findings"] and all(l["url"].isupper() for l in a["links"]) \
-            and _real_alert(body.text):
+            and _real_alert(text):
         v, used = rules, used + " (overruled: a standard real code or card alert)"
-    return Result(verdict=_enough_steps(_within_one_level(v, rules, kinds), rules), analysis=a, provider=used)
-
+    return _enough_steps(_within_one_level(v, rules, kinds), rules), used
 
 ORDER = ["safe", "suspicious", "scam"]
 
