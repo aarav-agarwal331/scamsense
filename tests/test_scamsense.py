@@ -393,3 +393,25 @@ def test_round14_no_advice_to_contact_the_scammers_lawyer(monkeypatch):
     t = "This is your grandson's lawyer. He needs $5,000 for bail, a courier will collect the cash. Don't tell his parents."
     steps = client.post("/api/check", json={"text": t}).json()["verdict"]["what_to_do"]
     assert not any("lawyer" in s.lower() for s in steps)
+
+
+def test_demo_hi_mum_send_to_a_friend_is_a_money_ask(monkeypatch):
+    import app.main as main
+    from app.schema import Verdict
+    t = ("Hi Mum its me, I dropped my phone in the sink so this is my new number. Could you send $780 to my friend "
+         "and I will pay you back tomorrow. Please dont tell Dad x")
+    kinds = {f["kind"] for f in client.post("/api/check?quick=1", json={"text": t}).json()["analysis"]["findings"]}
+    assert "payment" in kinds
+    monkeypatch.setattr(main.provider, "judge", lambda *a: Verdict(risk="scam", scam_type="x", summary="Scam.", red_flags=[], safe_reply="",
+                        family_alert="", what_to_do=["Contact your mum through a known number", "Check with the friend mentioned", "Don't send money"]))
+    steps = " ".join(client.post("/api/check", json={"text": t}).json()["verdict"]["what_to_do"]).lower()
+    assert "your mum" not in steps and "friend mentioned" not in steps
+
+
+def test_demo_hi_mum_advice_never_says_contact_your_mum(monkeypatch):
+    import app.main as main
+    from app.schema import Verdict
+    monkeypatch.setattr(main.provider, "judge", lambda *a: Verdict(risk="scam", scam_type="x", summary="The sender claims to be your mum. Contact your mum directly.",
+                        red_flags=[], safe_reply="I'll call your mum to confirm.", family_alert="", what_to_do=["Don't send money"]))
+    v = client.post("/api/check", json={"text": "Hi Mum its me, this is my new number. Can you send $300 to my friend? dont tell Dad"}).json()["verdict"]
+    assert "your mum" not in (v["summary"] + v["safe_reply"] + " ".join(v["what_to_do"])).lower()

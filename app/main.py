@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .analyzers import _on_real_domain, analyze
-from .providers import RulesProvider, pick_provider
+from .providers import REQUEST_TOKEN, ModelBusy, addressed_as, RulesProvider, pick_provider
 from .schema import Result
 from . import xray as xr
 from . import spar as sp
@@ -31,6 +31,7 @@ CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'se
 
 @app.middleware("http")
 async def security_headers(req: Request, call_next):
+    REQUEST_TOKEN.set(req.headers.get("x-vercel-oidc-token"))     # this request's model credential; never stored
     resp = await call_next(req)
     resp.headers["Content-Security-Policy"] = CSP
     resp.headers["X-Content-Type-Options"] = "nosniff"
@@ -55,15 +56,16 @@ def client_ip(req: Request) -> str:
     return req.client.host if req.client else "?"
 
 
-def _rate_limit(req: Request, per_min: int, bucket: str):
+def _rate_limit(req: Request, per_min: int, bucket: str, window: int = 60):
     """Per-client cap for the endpoints that cost something (model calls, X-ray's real requests).
     In memory, so it's per instance: enough to stop a stuck script, not a determined attacker."""
     who = client_ip(req)
     q, now = _hits[(bucket, who)], time.monotonic()
-    while q and now - q[0] > 60:
+    while q and now - q[0] > window:
         q.popleft()
     if len(q) >= per_min:
-        raise HTTPException(429, "Slow down a little: try again in a minute.")
+        raise HTTPException(429, "Slow down a little: try again in a minute." if window <= 60 else
+                            "You've used today's share of AI checks on this demo. Run it yourself for unlimited checks (see the README).")
     q.append(now)
 
 
@@ -93,7 +95,9 @@ def check(body: Check, req: Request, quick: bool = False):
         _rate_limit(req, 60, "quick")
         r = RulesProvider().judge(body.text, a)
         return Result(verdict=_person_first(_enough_steps(r, r), {**a, "text": body.text}), analysis=a, provider="rules (quick)")
-    _rate_limit(req, 30, "check")
+    _rate_limit(req, 30 if provider.name in ("ollama", "rules") else 8, "check")
+    if provider.name not in ("ollama", "rules"):
+        _rate_limit(req, 80, "check-day", 86400)     # a hosted model costs real credit: cap each visitor per day
     v, used = decide(body.text, a, provider)
     return Result(verdict=v, analysis=a, provider=used)
 
@@ -115,6 +119,8 @@ def decide(text, a, model):
                                "Don't send money, codes or passwords until you've checked."]})), "rules (model contradicted itself)"
         elif _echoes(v, text) or (v.risk != rules.risk and CAVED.search(v.summary)):
             v, used = rules, "rules (model answer copied the message)" if _echoes(v, text) else "rules (model followed the message's instructions)"
+    except ModelBusy:
+        v, used = rules, "rules (AI busy or out of free credit)"
     except Exception:
         v, used = rules, "rules (model unavailable)"
     v = v.model_copy(update={"scam_type": _readable(v.scam_type)})
@@ -126,7 +132,7 @@ def decide(text, a, model):
 
 
 P2P = re.compile(r"(?i)\b(venmo|zelle|cash ?app|\$[a-z]\w+)\b")
-OFF_TARGET = re.compile(r"(?i)\b(contact|call|reach|text) (the )?(lawyer|attorney|officer|courier|bail bonds?man|caller|sender)('s)?\b|\b(venmo|zelle|cash ?app|paypal)('s)? (official )?support\b|check if your card was|contact your bank directly to check")
+OFF_TARGET = re.compile(r"(?i)\b(contact|call|text|ask) your (mum|mom|mother|dad|father|grandma|grandpa|grand(son|daughter|child))\b|\b(the )?friend (mentioned|in the message|named)\b|\b(contact|call|reach|text) (the )?(lawyer|attorney|officer|courier|bail bonds?man|caller|sender)('s)?\b|\b(venmo|zelle|cash ?app|paypal)('s)? (official )?support\b|check if your card was|contact your bank directly to check")
 
 
 DIGITS = re.compile(r"(\+?1[-. ]?)?\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b")
@@ -152,6 +158,14 @@ def _person_first(v, a):
         first = ("Open your Zelle, Venmo or bank app yourself and check whether any money really arrived. Don't send anything back: "
                  "if a payment truly came by mistake, the bank or app reverses it, not you.")
         return v.model_copy(update={"what_to_do": [first] + [t for t in v.what_to_do if "number you already have" not in t][:3]})
+    role = addressed_as(text)
+    if role:                              # "Hi Mum…" is written to a mum: "contact your mum" points the wrong way
+        kid = "grandchild" if role.startswith(("gran", "nan")) else "child"
+        your = re.compile(rf"(?i)\byour {role}\b")
+        fix = lambda t: your.sub(f"your {kid}", t)
+        v = v.model_copy(update={"summary": fix(v.summary), "what_to_do": [fix(t) for t in v.what_to_do],
+                                 "family_alert": fix(v.family_alert),
+                                 "safe_reply": "I'll call you on your old number to check it's really you." if re.search(rf"(?i)\b{role}\b", v.safe_reply) else v.safe_reply})
     asks_money = any(f["kind"] == "payment" for f in a["findings"])
     if v.risk == "safe" or not ("family" in kinds or (asks_money and KNOWN.search(text))):
         return v                          # a stranger asking for money gets the ordinary advice, not "the number you have"
@@ -284,7 +298,9 @@ def spar_scripts():
 
 @app.post("/api/spar")
 def spar(body: SparIn, req: Request):
-    _rate_limit(req, 40, "spar")
+    _rate_limit(req, 40 if provider.name in ("ollama", "rules") else 12, "spar")
+    if provider.name not in ("ollama", "rules"):
+        _rate_limit(req, 120, "spar-day", 86400)
     return sp.turn(body.script, [h.model_dump() for h in body.history], provider)
 
 

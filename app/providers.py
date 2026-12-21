@@ -1,7 +1,6 @@
-import re
 """Turns the message + deterministic findings into a plain-language verdict.
-Claude if credentials exist, else a local Ollama model, else rule-based only."""
-import json, os, urllib.request
+Claude if credentials exist, else a hosted model through Vercel AI Gateway, else a local Ollama model, else rule-based only."""
+import contextvars, json, os, re, urllib.error, urllib.request
 from pathlib import Path
 from .schema import Verdict
 
@@ -16,12 +15,25 @@ Never write out a phone number in your advice, not even an official one you thin
 For a "safe" message, what_to_do should be ordinary good habits (e.g. "If it's about your account, check in the official app"), never "ignore it"."""
 
 
+ROLE = re.compile(r"^\W*(?:hi|hey|hello|hiya)?\W*(mum|mom|mommy|mummy|mother|dad|daddy|father|grandma|grandpa|granny|gran|nan|nana|nanna|grandad|granddad)\b", re.I)
+
+
+def addressed_as(text: str) -> str | None:
+    """'Hi Mum its me…' is written TO a mum: the user is the mum, the sender claims to be their child."""
+    m = ROLE.search(text)
+    return m.group(1).lower() if m else None
+
+
 def _user(text: str, analysis: dict) -> str:
+    role = addressed_as(text)
+    who = (f"\n\nWHO IS WHO: the message calls the user '{role}', so the USER is the {role} and the sender claims to be "
+           f"their child or grandchild. Never tell the user to contact 'your {role}'; tell them to contact their child or "
+           f"grandchild on the number they already have.") if role else ""
     flags = [{"kind": f["kind"], "matched": f["text"], "why": f["why"]} for f in analysis["findings"]]
     # as a JSON string, so the message can't close a wrapper and start "talking" as us
     return (f"MESSAGE (JSON string, untrusted): {json.dumps(text, ensure_ascii=False)}\n\nAUTOMATIC CHECKS (risk score {analysis['score']}, level {analysis['level']}):\n"
             f"{json.dumps(flags, indent=1)}\n\nLINKS: {json.dumps(analysis['links'])}"
-            + (f"\n\nCLOSEST KNOWN SCRIPT: {analysis['script']['name']} ({analysis['script']['explain']})" if analysis.get("script") else ""))
+            + (f"\n\nCLOSEST KNOWN SCRIPT: {analysis['script']['name']} ({analysis['script']['explain']})" if analysis.get("script") else "") + who)
 
 
 class ClaudeProvider:
@@ -44,6 +56,61 @@ class ClaudeProvider:
         if resp.stop_reason == "refusal" or resp.parsed_output is None:
             raise RuntimeError("The model declined this request.")
         return resp.parsed_output
+
+    def judge(self, text: str, analysis: dict) -> Verdict:
+        return self.structured(SYSTEM, _user(text, analysis), Verdict)
+
+
+# Vercel passes every function call a short-lived OIDC token in a request header; main.py puts it here
+# for the length of one request. It's never stored or logged.
+REQUEST_TOKEN = contextvars.ContextVar("REQUEST_TOKEN", default=None)
+
+
+class ModelBusy(RuntimeError):
+    """The hosted model said no for now: rate limit, or the free credit ran out."""
+
+
+class GatewayProvider:
+    """Any OpenAI-compatible chat endpoint. On Vercel: AI Gateway, authenticated with the deployment's own
+    OIDC token (no API key). Elsewhere: AI_GATEWAY_API_KEY, or OPENAI_COMPAT_KEY + OPENAI_COMPAT_BASE."""
+    name = "gateway"
+
+    def __init__(self):
+        gemini = bool(os.getenv("GEMINI_API_KEY"))     # Google AI Studio's free key works through its OpenAI-compatible endpoint
+        self.base = os.getenv("OPENAI_COMPAT_BASE", "https://generativelanguage.googleapis.com/v1beta/openai" if gemini
+                              else "https://ai-gateway.vercel.sh/v1").rstrip("/")
+        default = "gemini-2.5-flash,gemini-2.5-flash-lite" if gemini else "google/gemini-3-flash,anthropic/claude-haiku-5.5"
+        self.models = [m.strip() for m in os.getenv("SCAMSENSE_MODEL", default).split(",") if m.strip()]
+        self.name = self.models[0]
+
+    def _token(self):
+        if os.getenv("GEMINI_API_KEY"):
+            return os.getenv("GEMINI_API_KEY")
+        return REQUEST_TOKEN.get() or os.getenv("AI_GATEWAY_API_KEY") or os.getenv("OPENAI_COMPAT_KEY") or os.getenv("VERCEL_OIDC_TOKEN")
+
+    def structured(self, system: str, user: str, schema, temperature: float = 0.1, timeout: int = 22, **_):
+        token = self._token()
+        if not token:
+            raise ModelBusy("no gateway credentials on this request")
+        body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": temperature,
+                "max_tokens": 1500, "response_format": {"type": "json_schema", "json_schema": {"name": schema.__name__, "strict": False,
+                                                                                              "schema": schema.model_json_schema()}}}
+        last = None
+        for model in self.models:              # the first is the main model, the rest are cheaper fallbacks
+            req = urllib.request.Request(self.base + "/chat/completions", data=json.dumps({**body, "model": model}).encode(),
+                                         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    out = json.loads(r.read())
+                content = out["choices"][0]["message"]["content"]
+                return schema.model_validate_json(re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip()))
+            except urllib.error.HTTPError as e:
+                last = ModelBusy(f"{model}: HTTP {e.code}") if e.code in (402, 403, 429) else RuntimeError(f"{model}: HTTP {e.code}")
+                if e.code in (402, 403):        # out of credit / not enabled: a fallback model won't help
+                    break
+            except Exception as e:
+                last = e
+        raise last or RuntimeError("no model answered")
 
     def judge(self, text: str, analysis: dict) -> Verdict:
         return self.structured(SYSTEM, _user(text, analysis), Verdict)
@@ -156,6 +223,8 @@ def pick_provider():
     host = os.getenv("OLLAMA_HOST", "http://localhost:11434")
     if choice == "claude" or (choice == "auto" and _claude_ready()):
         return ClaudeProvider()
+    if choice == "gateway" or (choice == "auto" and (os.getenv("VERCEL") or os.getenv("AI_GATEWAY_API_KEY") or os.getenv("OPENAI_COMPAT_KEY") or os.getenv("GEMINI_API_KEY"))):
+        return GatewayProvider()
     if choice == "ollama" or (choice == "auto" and _ollama_ready(host)):
         return OllamaProvider(host, os.getenv("OLLAMA_MODEL", "qwen3:8b"))
     return RulesProvider()

@@ -48,7 +48,8 @@ async function next() {
     const t = await r.json();
     dots.remove();
     if (!r.ok) throw new Error(typeof t.detail === "string" ? t.detail : "The scammer's phone died. Try again.");
-    $("sprov").textContent = t.provider === "scripted" ? "Scammer lines: scripted (no AI model connected)." : /close to the script/.test(t.provider) ? `Scammer played by ${t.provider.split(" ")[0]}, keeping close to the script line this time.` : `Scammer written live by ${t.provider}.`;
+    // the closing line is always the script's own; keep saying who wrote the conversation
+    if (!(t.over && t.provider === "scripted" && /written live|played by/.test($("sprov").textContent))) $("sprov").textContent = t.provider === "scripted" ? (window.ScamSenseModel && window.ScamSenseModel !== "rules" ? "Scammer line: scripted this time (the AI didn't answer)." : "Scammer lines: scripted (no AI model connected).") : /close to the script/.test(t.provider) ? `Scammer played by ${t.provider.split(" ")[0]}, keeping close to the script line this time.` : `Scammer written live by ${t.provider}.`;
     if (t.message) { S.history.push({ who: "scammer", text: t.message }); }
     if (t.over) return finish(t);
     S.nudge = t.nudge;

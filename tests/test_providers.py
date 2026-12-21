@@ -46,3 +46,34 @@ def test_endpoint_falls_back_to_rules_when_the_model_fails(monkeypatch):
     monkeypatch.setattr(main, "provider", claude_with(FakeMessages(exc=TimeoutError("slow"))))
     r = TestClient(main.app).post("/api/check", json={"text": "Your UPS package is on hold, pay $1.99 at ups-redeliver.top"}).json()
     assert r["provider"] == "rules (model unavailable)" and r["verdict"]["risk"] != "safe"
+
+
+def test_gateway_uses_the_request_token_and_falls_back_cleanly(monkeypatch):
+    """On Vercel the model is reached through AI Gateway with the request's own OIDC token: no key in env or code.
+    When the gateway says 429 or the free credit is gone, the page gets the rule check and says why."""
+    import io, json, urllib.error, urllib.request
+    import app.main as main
+    from app.providers import GatewayProvider
+    seen = []
+    def fake(req, timeout=0):
+        seen.append(req.get_header("Authorization"))
+        raise urllib.error.HTTPError(req.full_url, 429, "busy", {}, io.BytesIO(b"{}"))
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    monkeypatch.setattr(main, "provider", GatewayProvider())
+    from fastapi.testclient import TestClient
+    r = TestClient(main.app).post("/api/check", json={"text": "USPS: pay $1.99 at usps-fee.top now"}, headers={"x-vercel-oidc-token": "tok123"}).json()
+    assert seen and seen[0] == "Bearer tok123"
+    assert r["provider"] == "rules (AI busy or out of free credit)" and r["verdict"]["risk"] != "safe"
+
+
+def test_gateway_parses_a_json_verdict(monkeypatch):
+    import json, urllib.request
+    from app.providers import GatewayProvider, REQUEST_TOKEN
+    v = {"risk": "scam", "scam_type": "toll", "summary": "Fake toll text.", "red_flags": [], "safe_reply": "", "family_alert": "", "what_to_do": ["Use the toll app"]}
+    class R:
+        def __enter__(s): return s
+        def __exit__(s, *a): pass
+        def read(s): return json.dumps({"choices": [{"message": {"content": "```json\n" + json.dumps(v) + "\n```"}}]}).encode()
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: R())
+    REQUEST_TOKEN.set("t")
+    assert GatewayProvider().judge("x", {"findings": [], "score": 0, "level": "low", "links": []}).risk == "scam"
