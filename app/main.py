@@ -1,3 +1,4 @@
+import os
 import time
 from collections import defaultdict, deque
 from pathlib import Path
@@ -36,16 +37,20 @@ async def security_headers(req: Request, call_next):
     return resp
 
 
+TRUST_PROXY = os.getenv("TRUST_PROXY", "1" if os.getenv("VERCEL") else "0") == "1"
+
+
 def client_ip(req: Request) -> str:
-    """The client's address as our own proxy saw it. A client can put anything in the *left* of
-    X-Forwarded-For, so only the right-most entry (added by the platform's proxy) or the
-    platform's x-real-ip is trusted."""
-    real = req.headers.get("x-real-ip", "").strip()
-    if real:
-        return real
-    xff = [p.strip() for p in req.headers.get("x-forwarded-for", "").split(",") if p.strip()]
-    if xff:
-        return xff[-1]
+    """The client's address. Forwarding headers are only trusted behind a proxy that sets them
+    (TRUST_PROXY=1; on by default on Vercel). Even then a client can put anything in the *left*
+    of X-Forwarded-For, so only the platform's x-real-ip or the right-most entry is used."""
+    if TRUST_PROXY:
+        real = req.headers.get("x-real-ip", "").strip()
+        if real:
+            return real
+        xff = [p.strip() for p in req.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+        if xff:
+            return xff[-1]
     return req.client.host if req.client else "?"
 
 

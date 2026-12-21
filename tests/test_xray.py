@@ -142,18 +142,26 @@ def test_recorded_sample_chain():
     assert r["final"]["impersonates"] == "E-ZPass" and r["final"]["card"]
 
 
-def test_api_rate_limit_and_validation():
+def test_api_rate_limit_and_validation(monkeypatch):
+    import app.main as m
     c = TestClient(app)
     assert c.post("/api/xray", json={"url": "x"}).status_code == 422
     xr_hits = __import__("app.main", fromlist=["_hits"])._hits
     xr_hits.clear()
     codes = [c.post("/api/xray", json={"url": "http://127.0.0.1/"}, headers={"x-real-ip": "9.9.9.9"}).status_code for _ in range(22)]
     assert codes[:20] == [200] * 20 and codes[-1] == 429
+    monkeypatch.setattr(m, "TRUST_PROXY", True)   # behind Vercel's proxy
     # a spoofed left-hand X-Forwarded-For doesn't buy a fresh quota
     xr_hits.clear()
     spoofed = [c.post("/api/xray", json={"url": "http://127.0.0.1/"},
                       headers={"x-forwarded-for": f"1.2.3.{i}, 8.8.8.8"}).status_code for i in range(22)]
     assert spoofed[-1] == 429
+    monkeypatch.setattr(m, "TRUST_PROXY", False)
+    # with no proxy in front (Docker, local), forwarding headers aren't trusted at all
+    xr_hits.clear()
+    rotated = [c.post("/api/xray", json={"url": "http://127.0.0.1/"}, headers={"x-real-ip": f"10.9.9.{i}"}).status_code
+               for i in range(22)]
+    assert rotated[-1] == 429
     assert c.get("/api/xray/sample").json()["verdict"] == "dangerous"
 
 
