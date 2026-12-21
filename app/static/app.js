@@ -167,9 +167,10 @@ async function render(text, { verdict: v, analysis: a }, isExample, words, again
   $("stamp").hidden = false; $("stamp").className = "stamp " + (waiting ? "checking" : v.risk); $("stamp").textContent = waiting ? "CHECKING" : rulesOnly ? "NO SIGNS" : STAMP[v.risk];
   document.querySelector(".alert").hidden = waiting;
   $("stamp").style.animation = "none"; void $("stamp").offsetWidth; $("stamp").style.animation = "";
-  $("summary").textContent = waiting ? "Nothing our quick checks know of. The AI is still reading it, so hold off for a moment." : rulesOnly ? "No scam signs we know of." : HEAD[v.risk];
+  $("summary").textContent = waiting ? "Still checking." : rulesOnly ? "No scam signs we know of." : HEAD[v.risk];
   // models like to open by repeating the verdict ("This is a scam."); the headline already says it
   $("why").textContent = v.summary.replace(/^(this (message )?(is|looks like|appears to be) (almost certainly |very likely |likely |probably |definitely )?(a scam|safe|suspicious|fine|legitimate)[^.!]*[.!]\s*)/i, "") || v.summary;
+  if (waiting) $("why").textContent = "Our quick checks found nothing they know of. The AI is still reading it, so hold off on tapping or replying for a moment.";
   $("type").textContent = v.scam_type && !/^(none|unknown)/i.test(v.scam_type) ? "Looks like: " + v.scam_type : "";
   const sc = a.script;
   $("script").hidden = !(sc && v.risk !== "safe" && sc.strength >= 2);
