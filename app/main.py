@@ -22,10 +22,23 @@ class Check(BaseModel):
 _hits: dict = defaultdict(deque)
 
 
+def client_ip(req: Request) -> str:
+    """The client's address as our own proxy saw it. A client can put anything in the *left* of
+    X-Forwarded-For, so only the right-most entry (added by the platform's proxy) or the
+    platform's x-real-ip is trusted."""
+    real = req.headers.get("x-real-ip", "").strip()
+    if real:
+        return real
+    xff = [p.strip() for p in req.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    if xff:
+        return xff[-1]
+    return req.client.host if req.client else "?"
+
+
 def _rate_limit(req: Request, per_min: int, bucket: str):
     """Per-client cap for the endpoints that cost something (model calls, X-ray's real requests).
     In memory, so it's per instance: enough to stop a stuck script, not a determined attacker."""
-    who = (req.headers.get("x-forwarded-for", "").split(",")[0].strip() or (req.client.host if req.client else "?"))
+    who = client_ip(req)
     q, now = _hits[(bucket, who)], time.monotonic()
     while q and now - q[0] > 60:
         q.popleft()
@@ -72,8 +85,9 @@ def xray(body: XrayIn, req: Request):
 
 
 @app.get("/api/xray/sample")
-def xray_sample():
+def xray_sample(req: Request):
     """A recorded toll-scam chain, run through the real X-ray code with a fake network."""
+    _rate_limit(req, 60, "sample")
     return xr.sample()
 
 
