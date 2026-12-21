@@ -173,3 +173,4 @@ h1{font:400 clamp(38px,5.5vw,56px)/1 "Archivo Black",Inter,sans-serif;letter-spa
 .mtip{display:none;margin:0;font-size:14px;font-weight:600}
 .mtip:empty{display:none!important}
 @media(max-width:860px){.mtip{display:block}.compose textarea{min-width:0}.chat{min-height:320px}}
+.why-sum{margin:10px 0 0;font-size:19px;line-height:1.5;max-width:40em}

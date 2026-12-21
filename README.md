@@ -62,7 +62,7 @@ uvicorn app.main:app --reload    # open http://localhost:8000
 ```
 Force a mode with `SCAMSENSE_PROVIDER=claude|ollama|rules`. Turn off the domain-age lookup with `SCAMSENSE_RDAP=0`.
 
-Tests: `pytest -q` (50 Python tests) and `node --test tests/js` (9 JS tests for the red-pen geometry and sparring score).
+Tests: `pytest -q` (53 Python tests) and `node --test tests/js` (9 JS tests for the red-pen geometry and sparring score).
 
 Deploy: `vercel deploy` (config in `vercel.json`, set `ANTHROPIC_API_KEY` in the project's environment), or `docker build -t scamsense . && docker run -p 8000:8000 scamsense`.
 

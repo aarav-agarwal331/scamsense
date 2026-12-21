@@ -49,10 +49,10 @@ async function postCheck(text) {
 async function checkText() {
   const text = $("msg").value.trim();
   if (!text) { $("msg").focus(); return; }
-  busy(true);
+  busy(true); setReading("Checking it over…");
   try { const body = await postCheck(text); showText(); render(text, body, false); $("msg").value = ""; }
-  catch (e) { $("summary").textContent = e.message; }
-  finally { busy(false); }
+  catch (e) { $("summary").textContent = e.message; $("why").textContent = ""; }
+  finally { busy(false); setReading(""); }
 }
 
 // ---------- screenshots ----------
@@ -77,7 +77,7 @@ async function checkImage(file) {
     const { data } = await w.recognize(file, {}, { blocks: true });
     const { text, words } = RedPen.ocrText(data.blocks);
     if (!text.trim()) throw new Error("We couldn't find any words in that picture. Try a sharper screenshot, or paste the text.");
-    setReading("Marking it up…");
+    setReading("Checking the words…");
     const body = await postCheck(text.slice(0, 5000));
     setReading("");
     render(text, body, false, words);
@@ -140,7 +140,8 @@ async function render(text, { verdict: v, analysis: a }, isExample, words) {
   }
   $("stamp").hidden = false; $("stamp").className = "stamp " + v.risk; $("stamp").textContent = STAMP[v.risk];
   $("stamp").style.animation = "none"; void $("stamp").offsetWidth; $("stamp").style.animation = "";
-  $("summary").textContent = HEAD[v.risk] + " " + v.summary.replace(/^This message has several signs of a scam\. /, "");
+  $("summary").textContent = HEAD[v.risk];
+  $("why").textContent = v.summary;
   $("type").textContent = v.scam_type && !/^(none|unknown)/i.test(v.scam_type) ? "Looks like: " + v.scam_type : "";
   const sc = a.script;
   $("script").hidden = !(sc && v.risk !== "safe" && sc.strength >= 2);

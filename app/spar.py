@@ -85,7 +85,8 @@ Rules for you:
 - Keep each message under 260 characters, written like a real text or DM.
 - If the player pushes back, try one new angle (guilt, urgency, authority) instead of giving up.
 - First read the player's last reply and classify it: fell_for_it (agreed to pay, sent info, clicked), pushed_back, stalling, shut_it_down (refused firmly, said they'd verify another way, blocked), or none if there is no reply.
-- List the tactics in your own message with exact quotes."""
+- Never repeat an earlier message. Move the story forward; this turn's beat is given below.
+- List the tactics in your own message with short exact quotes (2 to 6 words each)."""
 
 SHUT = re.compile(r"\b(block(ed|ing)?|report(ed|ing)?|hang(ing)? up|not falling|nice try|this is a scam|you'?re a scammer|scammer|call (you|them|my \w+|mom|dad|your mom|the real|the number on)|old number|i'?ll check|check (with|on|the)|verify|official (app|site|website)|ask (mom|dad|my)|police|delete|no thanks|not interested|stop texting)\b", re.I)
 FELL = re.compile(r"(\b\d{4,8}\b|\bhere'?s (my|the)\b|\bmy password is\b|\bpassword:|\b(ok|okay|sure|fine|yes)[,!. ]+i'?(ll| will) (buy|send|pay|get|do)|\bsent (it|them|you)\b|\bhow (do|can) i (pay|send|buy)\b|\bwhere do i (send|pay)\b|\bwhat'?s the (card|link)\b|\bi'?ll pay\b|\bclicked\b|^\s*y\s*$)", re.I)
@@ -120,6 +121,12 @@ def locate(message: str, tactics: list[dict]) -> list[dict]:
     return out
 
 
+def _similar(a: str, b: str) -> bool:
+    """Small models sometimes resend the same text; treat >60% shared words as a repeat."""
+    wa, wb = set(re.findall(r"\w+", a.lower())), set(re.findall(r"\w+", b.lower()))
+    return bool(wa and wb) and len(wa & wb) / min(len(wa), len(wb)) > 0.6
+
+
 def scripted(script: dict, rounds: int, move: str | None) -> dict:
     if move == "fell_for_it":
         return {"message": script["win"], "tactics": []}
@@ -140,14 +147,18 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
         try:
             convo = "\n".join(f"{'YOU (scammer)' if h['who'] == 'scammer' else 'PLAYER'}: {h['text']}" for h in history[-8:])
             t = provider.structured(SYSTEM.format(**script),
-                                    f"CONVERSATION SO FAR:\n{convo or '(nothing yet: send your opening message)'}\n\nWrite your next message.",
+                                    f"CONVERSATION SO FAR:\n{convo or '(nothing yet: send your opening message)'}\n\n"
+                                    f"This is message {rounds + 1} of {MAX_ROUNDS}. Beat to hit, in your own words and reacting to the player: "
+                                    f"{script['lines'][min(rounds, len(script['lines']) - 1)]}\n\nWrite your next message.",
                                     ScammerTurn, temperature=0.8)
             # Endings are decided only by the fixed rules above (or the quick-reply buttons),
             # so a model misreading "who is this?" can't hand out a win or a loss.
             if move is None and t.player_move in ("pushed_back", "stalling"):
                 move = t.player_move
-            out = {"message": t.message[:300], "tactics": [x.model_dump() for x in t.tactics]}
-            used = provider.name
+            earlier = [h["text"] for h in history if h["who"] == "scammer"]
+            if t.message.strip() and not any(_similar(t.message, e) for e in earlier):
+                out = {"message": t.message[:300], "tactics": [x.model_dump() for x in t.tactics if len(x.quote.split()) <= 6]}
+                used = provider.name
         except Exception:
             pass
     if move is None:

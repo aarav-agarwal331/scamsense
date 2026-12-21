@@ -89,3 +89,13 @@ def test_api():
     assert r.status_code == 200 and r.json()["tactics"]
     assert c.post("/api/spar", json={"script": "nope", "history": []}).status_code == 422
     assert c.post("/api/spar", json={"script": "toll", "history": [{"who": "me", "text": "x"}]}).status_code == 422
+
+
+def test_repeated_or_long_winded_model_output_is_not_used():
+    first = "Hi grandma it's me, new number! Don't tell mom ok?"
+    h = [{"who": "scammer", "text": first}, {"who": "you", "text": "who is this?"}]
+    t = spar.turn("grandkid", h, provider=FakeModel(message=first + " pls"))
+    assert t["provider"] == "scripted" and t["message"] == spar.SCRIPTS["grandkid"]["lines"][1]
+    long_quote = [{"quote": "Hi grandma it's me, new number! Don't tell", "tactic": "secrecy"}]
+    t = spar.turn("grandkid", [], provider=FakeModel(tactics=long_quote))
+    assert not any(x["kind"] == "secrecy" and x["text"].startswith("Hi") for x in t["tactics"])

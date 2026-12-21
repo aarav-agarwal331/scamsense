@@ -1,0 +1,87 @@
+# ScamSense 2.0: "Red Pen Season"
+*Patch notes v1.0 → v2.0 · built Dec 21–27, 2026 for checkpoint x lineage*
+
+> **TL;DR.** v1 could only read text you pasted. v2 reads the **screenshot** you actually got and inks it in red pen, **X-rays links** without you ever opening them, and adds a **sparring mode** where an AI scammer comes at you and you score points for spotting its tricks. On 24 fresh holdout messages it now catches **13 of 14 scams** (v1's rules caught 2). Tests went from **6 → 62**.
+
+| v1.0 | v2.0 |
+|---|---|
+| ![v1.0: paste-only, text bubble](docs/patch/v1-desktop.png) | ![v2.0: a screenshot inked in red pen](docs/patch/v2-screenshot.png) |
+| Paste text only. Red pen on a fake bubble. | Drop a real screenshot. Red pen on the actual image. |
+
+---
+
+## 🆕 NEW
+
+### Screenshot input: the red pen draws on your actual screenshot
+- **Drop, paste (Ctrl/⌘+V) or pick** a screenshot of a text, DM or email.
+- It's read **in your browser** with tesseract.js. The picture never leaves your device; only the words are checked.
+- Every finding gets a hand-drawn loop (or a wavy underline for links) **on the image itself**, at the exact words, drawn one stroke at a time. The numbers on the image match the notes.
+- "What we read" shows the OCR text, with a one-tap **Fix a word and check again** for misreads.
+- Two sample screenshots (unpaid-toll text, Robux DM) so judges can try it in one click.
+
+### Link X-ray: see where a link really goes, without opening it
+![Link X-ray following a bit.ly link through a tracker to a fake E-ZPass page](docs/patch/v2-xray.png)
+- Follows **every hop** on our server: HTTP redirects, meta refresh, and JavaScript redirects (read as text, **never run**). Up to 8 hops.
+- Drawn as a **chain of hand-marked cards** with red-pen arrows: domain, status stamp (301/302/200), server IP, and the warnings for each address.
+- Reads the landing page: **title, password box, card form, brand impersonation** ("says E-ZPass, isn't on E-ZPass's site"), and **domain age** from public RDAP records (cached).
+- Every link found in a checked message gets an **"X-ray where it goes"** button.
+- Built to be pointed at by strangers. It refuses private, loopback, link-local, CGNAT and cloud-metadata addresses, **re-checking on every hop**, and pins each connection to the checked IP (real Host header + SNI) so DNS can't be rebound. No cookies, short timeouts, size caps, rate limit.
+
+### Scam sparring: practise on an AI scammer
+![Sparring: the grandparent scam, with spotted tactics in solid red and missed ones dashed](docs/patch/v2-spar.png)
+- 3 scripts: **"Hi Grandma, new number"**, **Unpaid toll text**, **Free Robux DM**. The AI plays the scammer and escalates each turn.
+- **Tap the words you think are tricks → Mark it →** the red pen reveals the real tactics.
+- Quick replies for the classic moves ("I'll call you on your old number first", "Y", "my password is…"), or type your own.
+- Ends with a stamp: **SHUT DOWN**, **OUTLASTED** or **SCAMMED**, plus what it would have cost in real life.
+- With no model connected, scripted scammer lines (with hand-checked tactic tags) play the same game.
+
+### Known scam scripts
+- Messages are matched to **9 scam families**: Unpaid toll text, Fake delivery notice, Grandparent / new number, Free Robux / V-Bucks / Nitro, Account takeover, Government or arrest threat, Task job scam, Wrong-number crypto romance, Fake buyer (overpayment).
+- Shown under the verdict ("Matches a known script: Unpaid toll text") with a one-line explanation, and passed to the model as context.
+
+---
+
+## ⬆️ IMPROVED
+- **+9 new tactic detectors** (8 → 17): the *"Reply Y, then reopen this message to activate the link"* spam-filter trick, small fees, unpaid tolls and licence threats, arrest/ban/virus threats, "call our fraud line", "add me on WhatsApp/Telegram", wrong-number investment pitches, fake-buyer upgrades, and gaming freebies (Robux, V-Bucks, Nitro, "trade bot").
+- **Look-alike domains** are now checked part by part, so `dlscord-gift.com` and `amaz0n-billing.com` get caught.
+- **Tabs** for the three tools, with keyboard arrow-key support and deep links (`#xray`, `#spar`).
+- **Phone layout**: the sparring tip and score are mirrored inside the phone on small screens, so you don't have to scroll to see them.
+- **Model tuning**: the verdict prompt is calibrated against false alarms (real 2FA codes, real delivery notices), the verdict call thinks before it answers (holdout recall 0.64 → 0.93), and the sparring scammer runs with thinking off so its replies come back in seconds.
+- **Tests: 6 → 62** (53 Python + 9 JavaScript). The red-pen geometry is now a pure module (`redpen.js`) tested with `node --test`, against real tesseract.js output saved as fixtures.
+- **Eval set**: 52 labelled messages + a 24-message holdout written after the rules were frozen. v1 vs v2 numbers are in the README.
+- **Ready to host**: `vercel.json`, a Dockerfile, and per-endpoint rate limits.
+
+## 🔧 FIXED
+- `pytest` from the repo root failed with *No module named app*.
+- A kid's "don't tell anyone, it's a surprise for your birthday" was flagged as a scam (v1's family-script rule matched "don't tell anyone").
+- `stream.com` looked like a misspelling of Steam. Short brand names now only count same-length swaps.
+- Real 2FA texts ("Your Google verification code is…") and "Dad, I got a new phone, same number" stay **low**. They're now covered by tests.
+- The page 404'd on `/favicon.ico`. It has a red-pen favicon now.
+
+## ⚖️ BALANCE CHANGES (sparring)
+| Action | Points |
+|---|---|
+| Spot a tactic (tap any word inside it) | **+10** |
+| Wrong guess (tap a word that isn't a trick) | **−2** (a round never goes below 0) |
+| End it safely: block, report, or check through a number/app you already trust | **+30** |
+| Outlast the scammer (4 messages, never paid or shared) | **+15** |
+| Fall for it | **+0**, and the SCAMMED stamp |
+
+## 🐛 KNOWN ISSUES
+- On its own, the rule layer only catches 21% of the holdout scams. The model does the heavy lifting on new wording (see the README eval). With the model, it still missed a "call the Coinbase security desk" alert and flagged a real Capital One "reply 1 or 2" alert.
+- A local verdict with thinking takes about 10–20 s on a laptop.
+- The small local model sometimes labels a tactic with the wrong category in sparring (the red pen is in the right place, but the explanation is off).
+- OCR can misread stylised fonts or dark-mode screenshots with low contrast. Use *Fix a word and check again*.
+- Link X-ray sees what a no-cookie, no-JavaScript visitor sees. Some scam kits show a harmless page to bots like it.
+- Rate limits are kept in memory per server instance.
+
+## 📊 BY THE NUMBERS
+| | v1.0 | v2.0 |
+|---|---|---|
+| Ways in | paste text | paste text, screenshot, link |
+| Tactic detectors | 8 | 17 |
+| Known scam scripts | 0 | 9 |
+| Tests | 6 | 62 |
+| Holdout recall, rules only | 0.14 | 0.21 |
+| Holdout precision / recall, with the local model | – | **0.87 / 0.93** |
+| Hosted demo | no | see the README |
