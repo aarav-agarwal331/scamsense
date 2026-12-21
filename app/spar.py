@@ -169,7 +169,7 @@ ACTED = re.compile(
     r"|\b(typed|put|entered) (it|them|my \w+( \w+)?) in\b|\btyped it\b|\bclicked (it|the link|on it|that|the button)\b|^\W*clicked\W*$"
     r"|\b(photos?|pics?|pictures?|selfie|id|license|screenshot)s? (are )?(attached|sent)\b|\bsent (the |my )?(photos?|pics?|id|license)\b"
     r"|^\s*y(es)?\s*[.!]?\s*$", re.I)
-ASKED_HOW = re.compile(r"\b(is|would|will) \$?\d+ (be )?enough\b|\b(send|text|give|resend) (me )?(the|that|your) (link|page|site) again\b|\b(the )?(link|page|site) (didn'?t|isn'?t|won'?t|doesn'?t) (load|open|work)\w*\b.{0,40}\b(again|another|new)\b|\bhow (do|can|should) i (pay|send|buy|get the cards|log ?in)\b|\bwhere do i (send|pay|buy)\b"
+ASKED_HOW = re.compile(r"^\s*(y|yes|yep|ok)\s*[.,!]\s*(what'?s next|now what|done|sent)\b|\bgrabbing (it|her card|his card|the card|my card)\b|\b(is|would|will) \$?\d+ (be )?enough\b|\b(send|text|give|resend) (me )?(the|that|your) (link|page|site) again\b|\b(the )?(link|page|site) (didn'?t|isn'?t|won'?t|doesn'?t) (load|open|work)\w*\b.{0,40}\b(again|another|new)\b|\bhow (do|can|should) i (pay|send|buy|get the cards|log ?in)\b|\bwhere do i (send|pay|buy)\b"
                        r"|\bwhat do i (do|type|put|enter) (next|first|now)?\b|\bwhat do i type\b|\bwhich store\b|\bhow much do you need\b|\bcan i pay (by|with|on)\b"
                        r"|\bwhere('?s| is| can i)\b[^?]{0,30}\b(store|buy|get (them|the cards)|sells?)\b|\bwhich (store|cards|ones) (do )?(u|you)\b"
                        r"|\bwhat'?s the (card|link|site|amount)\b", re.I)
@@ -185,7 +185,12 @@ HARD = re.compile(r"\b\d{2,4}( \d{2,4}){2,}\b|(?<![$\d.,])\d{4,}\b(?!\s*(dollars
 TYPED_LOGIN = re.compile(r"\b(password|passcode|pw|pass|login|username|user ?name)\b\s*(is|=|:)?\s*(?!my\b|none\b|not\b|staying\b|private\b|into\b|onto\b|in\b|to\b|on\b)[\w!@#$%^&*.-]{4,}", re.I)
 
 
-def hard_evidence(text: str, asked_for_login: bool = False) -> bool:
+CODE_ASK = re.compile(r"(?i)\b(code|otp|pin|passcode)\b")
+
+
+def hard_evidence(text: str, asked_for_login: bool = False, asked_for_code: bool = False) -> bool:
+    if asked_for_code and re.search(r"(?<![$\d.,])\b\d{4,8}\b|\b\d{3}[ -]\d{3}\b", text):
+        return True                                 # "the code says 551903", right after "enter the code we texted you"
     """Something typed out that IS the secret: a code or card number, or a password written next to the word."""
     if text.rstrip().endswith("?") or SARCASM.search(text) or TRAILING_NO.search(text):
         return False                                # "Typing my password into a random site? Not today": let the model read it
@@ -349,7 +354,11 @@ def turn(script_id: str, history: list[dict], provider=None) -> dict:
         move = "pushed_back"          # a good instinct, but only the safe-move buttons end the game as a win
     used, out = "scripted", None
     live = provider is not None and getattr(provider, "name", "rules") != "rules"
-    if live and last_you and not hard_evidence(last_you, asked[-1]) and move != "shut_it_down":
+    prev_msg = history[-2]["text"] if len(history) >= 2 and history[-2]["who"] == "scammer" else ""
+    hard = bool(last_you) and hard_evidence(last_you, asked[-1], bool(CODE_ASK.search(prev_msg)))
+    if hard:
+        move = "fell_for_it"
+    if live and last_you and not hard and move != "shut_it_down":
         # The model reads what the reply MEANS; a keyword ("going to send this to my bank") can't end the game.
         # Only something typed out that is the secret itself (a code, a card number) loses on the rules alone.
         try:

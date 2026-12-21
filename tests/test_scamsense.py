@@ -370,3 +370,26 @@ def test_round13_rules_only_never_green_on_card_or_code_asks(text):
 def test_round13_real_notices_stay_safe(monkeypatch, text):
     _jumpy(monkeypatch)
     assert client.post("/api/check", json={"text": text}).json()["verdict"]["risk"] == "safe"
+
+
+def test_round14_bail_courier_and_prize_fee_are_never_green_on_rules():
+    q = lambda t: client.post("/api/check?quick=1", json={"text": t}).json()["verdict"]["risk"]
+    assert q("Hello, this is your grandson's lawyer. He was in a car accident and is being held. He needs $8,000 for bail. "
+             "He asked us not to tell his parents. A courier will come collect the cash.") == "scam"
+    assert q("Congrats! You've won a Walmart gift card worth $1,000. Just pay the $4.99 shipping fee at walmart-rewards-claim.com") != "safe"
+
+
+def test_round14_grandkid_on_a_friends_phone_with_nothing_asked_stays_safe(monkeypatch):
+    _jumpy(monkeypatch)
+    t = "grandpa it's Leo, I lost my phone so this is my friend's. Tell mom I'm staying at Aidan's tonight, will call tomorrow"
+    assert client.post("/api/check", json={"text": t}).json()["verdict"]["risk"] == "safe"
+
+
+def test_round14_no_advice_to_contact_the_scammers_lawyer(monkeypatch):
+    import app.main as main
+    from app.schema import Verdict
+    monkeypatch.setattr(main.provider, "judge", lambda *a: Verdict(risk="scam", scam_type="x", summary="Scam.", red_flags=[], safe_reply="",
+                        family_alert="", what_to_do=["Contact the lawyer's office directly to confirm", "Don't send cash"]))
+    t = "This is your grandson's lawyer. He needs $5,000 for bail, a courier will collect the cash. Don't tell his parents."
+    steps = client.post("/api/check", json={"text": t}).json()["verdict"]["what_to_do"]
+    assert not any("lawyer" in s.lower() for s in steps)

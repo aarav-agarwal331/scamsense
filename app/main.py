@@ -108,7 +108,11 @@ def decide(text, a, model):
         v, used = model.judge(text, a), model.name
         if v.risk == "safe" and SAYS_SCAM.search(v.summary):
             # "This message is likely a scam. You've already paid…": the summary and the verdict disagree
-            v, used = rules.model_copy(update={"risk": max(rules.risk, "suspicious", key=ORDER.index)}), "rules (model contradicted itself)"
+            r2 = max(rules.risk, "suspicious", key=ORDER.index)
+            v, used = (rules if rules.risk == r2 else rules.model_copy(update={
+                "risk": r2, "summary": "Our checks and the AI disagreed about this one. Check it another way before you act on it.",
+                "what_to_do": ["Contact the person or company through a number or app you already trust, not one in this message.",
+                               "Don't send money, codes or passwords until you've checked."]})), "rules (model contradicted itself)"
         elif _echoes(v, text) or (v.risk != rules.risk and CAVED.search(v.summary)):
             v, used = rules, "rules (model answer copied the message)" if _echoes(v, text) else "rules (model followed the message's instructions)"
     except Exception:
@@ -122,7 +126,7 @@ def decide(text, a, model):
 
 
 P2P = re.compile(r"(?i)\b(venmo|zelle|cash ?app|\$[a-z]\w+)\b")
-OFF_TARGET = re.compile(r"(?i)\b(venmo|zelle|cash ?app|paypal)('s)? (official )?support\b|check if your card was|contact your bank directly to check")
+OFF_TARGET = re.compile(r"(?i)\b(contact|call|reach|text) (the )?(lawyer|attorney|officer|courier|bail bonds?man|caller|sender)('s)?\b|\b(venmo|zelle|cash ?app|paypal)('s)? (official )?support\b|check if your card was|contact your bank directly to check")
 
 
 DIGITS = re.compile(r"(\+?1[-. ]?)?\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b")
@@ -186,7 +190,7 @@ FRAUD_CHECK = re.compile(r"\b(did you (attempt|make|authori[sz]e)|was this you)\
                          r"|\b(charge|purchase|transaction) of \$[\d,.]+ at [^.]{2,40} was (declined|approved|flagged)\. reply \d\b", re.I)
 CHANGED = re.compile(r"(?i)\b(password|email|phone number|sign-?in method)( address)? (was|has been) (changed|updated|reset)\b[^.]*\.[^.]{0,20}\bif this (was|wasn'?t) you\b")
 OPT_OUT = re.compile(r"\breply (stop|end|cancel)\b|\btext stop\b|\bstop to (opt|unsub|end|cancel)", re.I)
-NEW_NUMBER = re.compile(r"\b(new (number|phone|#)|changed my number|got a new phone)\b", re.I)
+NEW_NUMBER = re.compile(r"\b(new (number|phone|#)|changed my number|got a new phone|lost my phone|(using|on|this is) my friend'?s( phone)?)\b", re.I)
 ASKS = re.compile(r"\$|\d{4,}|\b(send|venmo|zelle|cash ?app|paypal|wire|money|card|cards|code|help me|trouble|emergency|urgent|hospital|jail|bail|"
                   r"don'?t tell|secret|password|login|click|link|bitcoin|crypto|invest)\b", re.I)
 

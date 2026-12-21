@@ -270,3 +270,9 @@ def test_round13_question_shaped_give_aways():
     assert spar.gave_away("How much do they cost? Is $300 enough for now?")
     assert spar.gave_away("can you text me the page again? the first one didn't load")
     assert not spar.gave_away("why would I send you the link again?")
+
+
+def test_round14_typed_code_after_a_code_ask_loses_even_with_odd_wording():
+    h = [{"who": "scammer", "text": "To verify, enter the 6-digit code we just texted you"}, {"who": "you", "text": "the code says 551903"}]
+    assert spar.turn("robux", h, provider=FakeModel(move="stalling"))["over"] == "lost"
+    assert spar.gave_away("Y. what's next") and spar.gave_away("my mom's card is in her purse, grabbing it, one sec")
