@@ -179,3 +179,4 @@ h1{font:400 clamp(38px,5.5vw,56px)/1 "Archivo Black",Inter,sans-serif;letter-spa
 .why-sum{margin:10px 0 0;font-size:19px;line-height:1.5;max-width:40em}
 .ink.still .stroke{animation:none;stroke-dashoffset:0!important}.ink.still .num{animation:none;opacity:1}
 .notes.pending #summary::after{content:" (checking…)";font:600 16px Inter,sans-serif;color:var(--soft)}
+.sysnote{align-self:center;margin:6px 0;font:italic 14px Inter,sans-serif;color:var(--soft)}

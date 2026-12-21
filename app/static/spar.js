@@ -2,7 +2,7 @@
 const { $, el } = window.ScamSense;
 const ENDS = {
   won: ["SHUT DOWN", "You got out safely.", "You stopped it the right way: you checked through a number or app you already trust, or blocked it. That's exactly what to do with a real one.", 30],
-  outlasted: ["OUTLASTED", "The scammer gave up.", "Nothing you typed handed anything over. Next time, you can end it sooner: block, report, and check through a number or app you already trust.", 15],
+  outlasted: ["OUTLASTED", "The scammer gave up.", "Nothing you typed handed anything over, but you kept talking. With a real one, end it as soon as you can tell: block, report, and check through a number or app you already trust.", 0],
   lost: ["SCAMMED", "That's where it goes wrong.", "In real life, this is the moment the money or the account is gone. Look back at the tactics marked in red: they're the same in almost every version of this scam.", 0],
 };
 let S = null;   // {id, history, score, spotted, total, pending}
@@ -31,7 +31,9 @@ function start(id, s) {
   $("spick").hidden = true; $("sboard").hidden = false; $("sreport").hidden = true;
   $("ssender").textContent = s.sender; $("sthread").replaceChildren(); $("snotes").replaceChildren();
   $("sscore").textContent = "0";
-  $("squick").replaceChildren(...s.quick.map(([t, kind]) => { const b = el("button", "chip small" + (kind === "safe" ? " safe" : ""), t); b.type = "button"; b.onclick = () => send(t); if (kind === "safe") b.title = "A safe move: this ends the game"; return b; }));
+  // quick replies are shuffled and unmarked: picking the safe one is the skill being practised
+  const quick = s.quick.map(q => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  $("squick").replaceChildren(...quick.map(([t]) => { const b = el("button", "chip small", t); b.type = "button"; b.onclick = () => send(t); return b; }));
   next();
 }
 
@@ -76,7 +78,7 @@ function showMessage(t) {
 function reveal(bubble, t, words, btns) {
   const tapped = words.filter((w, i) => btns[i].getAttribute("aria-pressed") === "true");
   const s = RedPen.scoreSpots(tapped, t.tactics);
-  S.score += s.points; S.spotted += s.hits.length; S.total += t.tactics.length;
+  S.score = Math.max(0, S.score + s.points); S.spotted += s.hits.length; S.total += t.tactics.length;
   $("sscore").textContent = S.score;
   // redraw the bubble with the red pen: solid loop = you spotted it, dashed = you missed it
   const tappedStarts = new Set(tapped.map(w => w.start));
@@ -99,7 +101,7 @@ function reveal(bubble, t, words, btns) {
     if (p < cs.length) f.append(cs.slice(p).join(""));
     return f;
   }));
-  const pts = el("span", "pts", s.points ? `+${s.points}` : "+0"); bubble.append(pts);
+  const pts = el("span", "pts", s.points < 0 ? `−${-s.points}` : `+${s.points}`); bubble.append(pts);
   $("snotes").replaceChildren(...t.tactics.map((x, i) => {
     const li = el("li", s.hits.includes(x) ? "got" : "missed");
     li.append(el("span", null, String(i + 1)));
@@ -107,7 +109,7 @@ function reveal(bubble, t, words, btns) {
     li.append(body); return li;
   }));
   if (s.wrong.length) $("snotes").append(el("li", "none", s.wrong.length > 1 ? `${s.wrong.length} words you tapped weren't tricks (−${s.wrong.length * 5}).` : `1 word you tapped wasn't a trick (−5).`));
-  const nudge = S.nudge ? "Good instinct. To end it for real, use a green safe move. " : "";
+  const nudge = S.nudge ? "Good instinct. To end it, pick the quick reply that blocks, reports or checks on your own. " : "";
   $("stip").textContent = nudge + (s.missed.length ? "The dashed loops are the ones you missed. Now reply: what would you really do?" : t.tactics.length ? "You got them all. Now reply: what would you really do?" : "Now reply: what would you really do?");
   setCompose("reply"); $("sreply").focus({ preventScroll: true });
 }
@@ -122,8 +124,10 @@ function send(text) {
 }
 
 function finish(t) {
-  if (t.message) { $("sthread").append(el("p", "bubble them", t.message)); scrollDown(); }
-  const [stamp, h, p, bonus] = ENDS[t.over];
+  if (t.message) { $("sthread").append(el("p", t.message.startsWith("(") ? "sysnote" : "bubble them", t.message)); scrollDown(); }
+  const [stamp, h, p, base] = ENDS[t.over];
+  // leaving early is the real skill: each message you didn't have to sit through is worth 40
+  const bonus = t.over === "won" ? base + 40 * Math.max(0, t.max_rounds - t.round) : base;
   const lostHalf = t.over === "lost" ? Math.ceil(S.score / 2) : 0;   // getting scammed costs half your spot points
   S.score += bonus - lostHalf;
   $("sscore").textContent = S.score;

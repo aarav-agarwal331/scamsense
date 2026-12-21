@@ -77,7 +77,7 @@ test("scoreSpots: spots, misses, wrong guesses and the floor at zero", () => {
   assert.deepStrictEqual(s.missed.map(t => t.kind), ["urgency"]);
   assert.deepStrictEqual(s.wrong.map(x => x.text), ["Please"]);
   assert.strictEqual(s.points, 15);
-  assert.strictEqual(R.scoreSpots(pick("Please", "I", "need"), tactics).points, 0);
+  assert.strictEqual(R.scoreSpots(pick("Please", "I", "need"), tactics).points, -15);   // penalties carry into the total
 });
 
 test("scoreSpots: tapping every word scores less than tapping only the tricks", () => {
