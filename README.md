@@ -33,7 +33,7 @@ message / screenshot ──► tesseract.js in the browser (screenshot never lea
 ```
 - **Evidence first, then AI.** Fixed rules find the red flags and their exact positions, so every mark can be reproduced and explained. The model weighs that evidence the way a person would, catches what rules miss, writes the explanation, and can overrule over-eager rules.
 - **Link X-ray tells you when it can't see.** A page that refuses bots (403) is reported as *couldn't see it*, never as clean, and a link that ends in a file download is flagged (an app or program download counts as dangerous).
-- **Link X-ray is built to be pointed at by strangers.** Only http/https on ports 80/443. Every hop's DNS answer is checked, and if any address is private, loopback, link-local, carrier-grade NAT, multicast or cloud metadata, that hop is refused. The connection is pinned to the checked IP (with the real Host header and TLS SNI), so DNS can't be rebound between the check and the request. No cookies, 5 s timeouts, a 15 s budget per link, a 512 KB read cap and a per-client rate limit. See [`app/xray.py`](app/xray.py) and the 37 tests in [`tests/test_xray.py`](tests/test_xray.py).
+- **Link X-ray is built to be pointed at by strangers.** Only http/https on ports 80/443. Every hop's DNS answer is checked, and if any address is private, loopback, link-local, carrier-grade NAT, multicast or cloud metadata, that hop is refused. The connection is pinned to the checked IP (with the real Host header and TLS SNI), so DNS can't be rebound between the check and the request. No cookies, 5 s timeouts, a 15 s budget per link, a 512 KB read cap and a per-client rate limit (forwarding headers are only trusted with `TRUST_PROXY=1`, on by default on Vercel). A page it can't read (unknown compression, an empty bot-check page) is reported as *couldn't see it*, never as clean. See [`app/xray.py`](app/xray.py) and the 44 tests in [`tests/test_xray.py`](tests/test_xray.py).
 - **Sparring endings come from fixed rules, not the model.** Anything you type that hands something over (a code, a card, a password, "ok I bought them") loses, unless it's negated ("I'm not sending the cards"). Typed text can't win: only the green safe-move buttons end a game as a win, so a question like "is this a scam?" doesn't count as shutting it down. The model can flag a give-away the rules missed, but it can never award a win. Its tactic quotes only count if they really appear in its message, and the scammer is told to use only `.example` links and 555 numbers. It's a practice game with no accounts or leaderboard, and the browser sends the chat history, so the score is for you, not a record anyone can trust.
 - **Works without AI or internet.** With no model, the rule-based verdict and scripted sparring lines take over. The screenshot reader (tesseract.js and its English data) and the fonts are served by our own server, so with Ollama nothing leaves your computer (Link X-ray, of course, has to go online to follow a link). The page runs under a strict Content-Security-Policy: no inline scripts and no third-party scripts.
 
@@ -51,9 +51,10 @@ message / screenshot ──► tesseract.js in the browser (screenshot never lea
 | **Holdout (24)** | v2.0 + qwen3:8b, thinking, frozen (blind) | 0.87 | 0.93 | 0.90 |
 | Holdout (24) | v2.0 rules after review round 1 (+2 families) | 1.00 | 0.36 | 0.53 |
 | Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 1 | 0.88 | 1.00 | 0.93 |
+| Holdout (24) | v2.0 + qwen3:8b, thinking, after review round 3 (current build) | 0.93 | 1.00 | 0.97 |
 
-The bold rows are the honest blind numbers. After the first judge review we added two scam families (refund callback, fake seller). We'd already seen how the holdout scored, so the last two rows aren't blind any more; they're listed so you can see the change, not as proof.
-All model rows use a local 8-billion-parameter model on a laptop. The hosted build is meant to use Claude, but we had no API key while building it, so Claude's accuracy is **not measured** and isn't in the table. Run `python eval/run_eval.py --provider claude --set holdout` with a key to fill it in. In the current build's holdout run, the misses are two false alarms: a real Microsoft security code and a real Capital One "reply 1 or 2" alert.
+The bold rows are the honest blind numbers. After the first judge review we added two scam families (refund callback, fake seller). We'd already seen how the holdout scored, so the last three rows aren't blind any more; they're listed so you can see the change, not as proof.
+All model rows use a local 8-billion-parameter model on a laptop. The hosted build is meant to use Claude, but we had no API key while building it, so Claude's accuracy is **not measured** and isn't in the table. Run `python eval/run_eval.py --provider claude --set holdout` with a key to fill it in. In the current build's holdout run it caught all 14 scams; the one miss is a false alarm on a real Microsoft security code.
 
 The tuning set shows the rules got better. The holdout shows the honest picture: rules on their own miss most scams they weren't written for, and the model is what makes ScamSense work on new ones. That's why the rules are the evidence and the model makes the call. Reproduce with `python eval/run_eval.py --set holdout --provider ollama`.
 
@@ -66,7 +67,7 @@ uvicorn app.main:app --reload    # open http://localhost:8000
 ```
 Force a mode with `SCAMSENSE_PROVIDER=claude|ollama|rules`. Turn off the domain-age lookup with `SCAMSENSE_RDAP=0`.
 
-Tests: `pytest -q` (68 Python tests) and `node --test tests/js` (10 JS tests for the red-pen geometry and sparring score).
+Tests: `pytest -q` (81 Python tests) and `node --test tests/js` (10 JS tests for the red-pen geometry and sparring score).
 
 Deploy: `vercel deploy` (config in `vercel.json`, set `ANTHROPIC_API_KEY` in the project's environment), or `docker build -t scamsense . && docker run -p 8000:8000 scamsense`.
 

@@ -1,7 +1,7 @@
 # ScamSense 2.0: "Red Pen Season"
-*Patch notes v1.0 → v2.0 · built Dec 21–27, 2026 for checkpoint x lineage*
+*Patch notes v1.0 → v2.0 · built for checkpoint x lineage, December 2026*
 
-> **TL;DR.** v1 could only read text you pasted. v2 reads the **screenshot** you actually got and inks it in red pen, **X-rays links** without you ever opening them, and adds a **sparring mode** where an AI scammer comes at you and you score points for spotting its tricks. On a small holdout set (24 messages we wrote and never tuned on), v2 with a local 8B model caught **13 of 14 scams** on its blind run. v1's rules caught 2. Tests went from **6 → 78**.
+> **TL;DR.** v1 could only read text you pasted. v2 reads the **screenshot** you actually got and inks it in red pen, **X-rays links** without you ever opening them, and adds a **sparring mode** where an AI scammer comes at you and you score points for spotting its tricks. On a small holdout set (24 messages we wrote and never tuned on), v2 with a local 8B model caught **13 of 14 scams** on its blind run. v1's rules caught 2. Tests went from **6 → 91**.
 
 | v1.0 | v2.0 |
 |---|---|
@@ -50,7 +50,7 @@
 - **Tabs** for the three tools, with keyboard arrow-key support and deep links (`#xray`, `#spar`).
 - **Phone layout**: the sparring tip and score are mirrored inside the phone on small screens, so you don't have to scroll to see them.
 - **Model tuning**: the verdict prompt is calibrated against false alarms (real 2FA codes, real delivery notices), the verdict call thinks before it answers (holdout recall 0.64 → 0.93), and the sparring scammer runs with thinking off so its replies come back in seconds.
-- **Tests: 6 → 78** (68 Python + 10 JavaScript). The red-pen geometry is now a pure module (`redpen.js`) tested with `node --test`, against real tesseract.js output saved as fixtures.
+- **Tests: 6 → 91** (81 Python + 10 JavaScript). The red-pen geometry is now a pure module (`redpen.js`) tested with `node --test`, against real tesseract.js output saved as fixtures.
 - **Eval set**: 52 labelled messages + a 24-message holdout written after the rules were frozen. v1 vs v2 numbers are in the README.
 - **Ready to host**: `vercel.json`, a Dockerfile, and per-endpoint rate limits.
 
@@ -73,8 +73,15 @@
 - **X-ray called Wikipedia's PayPal article a fake PayPal page (round 2)**, because its search box counted as a login form. Impersonation now needs a password field, card fields, or a login sent by POST.
 - **The model's tags named the wrong trick (round 2).** Those spans no longer show the model's guessed category, only that the scammer leaned on those words.
 - **Third-party code on the page (round 2).** tesseract.js, its OCR data and the fonts loaded from CDNs with no integrity check. They're now served by our own server under a strict Content-Security-Policy, so the screenshot reader works offline too.
+**Found by review round 3:**
+- **X-ray called real login pages suspicious.** github.com/login, chase.com, Instagram's and Steam's logins all got "It asks for a password", and Microsoft's own sign-in hops counted as a scam chain. A password or card form now counts only next to another sign, hops between a brand's own domains (microsoftonline → live → microsoft) aren't "bouncing", and brands know their real domains (amazon.co.uk, googleusercontent.com…).
+- **X-ray said "no warning signs" for pages it never read.** A page sent with br/zstd compression, a 202, or an empty bot-check page now ends as *we couldn't see where it ends up*.
+- **More sparring give-aways.** "Just bought them", "Paid it", "codes are X4J9-K2LM", a bare "hunter2", and "No worries my password is hunter2" kept the game going, and a missed give-away could still earn OUTLASTED. Now they lose, and any earlier give-away turns the ending into SCAMMED.
+- **The rate limit trusted `X-Real-IP` with no proxy in front** (the Docker build). Forwarding headers are now trusted only with `TRUST_PROXY=1`, which is on by default on Vercel.
+- **Analyzer false alarms:** amazon.co.uk read as "amazon.co", "send me the pin for the garage door" as an account takeover, "selected for the Dean's List" as free Robux, "check-ups" as UPS, discogs as discord. Links on newer endings (.app, .vip, .site) without https:// were missed. All are tests now.
+- **Little things:** "Warn your family" leaked internal names like `reply_trick`; scripted sparring lines called their own tags "the AI scammer's"; #xray links only worked on first load.
 - **One-step advice.** A small model sometimes gave a single "what to do" step; it's topped up from the rule advice now.
-- **Slow first answer.** A local verdict takes 10–20 s, so the red pen now appears instantly from the rule check, and the AI's verdict replaces it when it's ready.
+- **Slow first answer.** A local verdict takes 10–40 s, so the red pen now appears instantly from the rule check, and the AI's verdict replaces it when it's ready.
 
 ## ⚖️ BALANCE CHANGES (sparring)
 | Action | Points |
@@ -87,7 +94,8 @@
 
 ## 🐛 KNOWN ISSUES
 - On its own, the rule layer only catches 21% of the holdout scams on the blind run (36% after the review added two families). The model does the heavy lifting on new wording (see the README eval). With the model, it still raises false alarms on some real messages, such as a real Microsoft security code and a real Capital One "reply 1 or 2" alert.
-- A local verdict with thinking takes about 10–20 s on a laptop.
+- A local verdict with thinking takes about 10–40 s on a laptop (the third judge averaged 36 s). The rule-based red pen shows up instantly while you wait.
+- With no model connected, the rules only know the scripts they were written for. New wording (a jury-duty "bench warrant" voucher, "lend me ur steam acc") gets **NO SIGNS**, not SCAM, which is why the page says *no signs we know of* rather than *safe*.
 - Sparring's give-away rules are English-only patterns. A give-away worded in a way they don't know, which the model also misses, ends as *outlasted* instead of *scammed*.
 - Claude's accuracy on the eval isn't measured yet (no API key while building). The numbers here are for the local model.
 - OCR can misread stylised fonts or dark-mode screenshots with low contrast. Use *Fix a word and check again*.
@@ -100,7 +108,7 @@
 | Ways in | paste text | paste text, screenshot, link |
 | Tactic detectors | 8 | 19 |
 | Known scam scripts | 0 | 11 |
-| Tests | 6 | 78 |
+| Tests | 6 | 91 |
 | Holdout recall, rules only | 0.14 | 0.21 |
 | Holdout precision / recall, with the local model (blind run) | – | **0.87 / 0.93** |
-| Hosted demo | no | see the README |
+| Hosted demo | no | not yet: runs locally; Docker and Vercel configs are included |
