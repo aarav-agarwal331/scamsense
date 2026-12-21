@@ -133,12 +133,14 @@ ACTED = re.compile(
     r"|\b(venmo|zelle|cash ?app)'?e?d\b"
     r"|\bsent (you|u|ya) (\$|\d|the|it|them|money|cash)"
     r"|\b(mailed|shipped|posted|overnighted) (a |the )?(check|cheque|cash|money|cards?|it|them|\$)|\b(snap|send|text)(ped)? (you |u )?(them|the cards|the backs|pics?|photos?)\b"
+    r"|\bgrab (them|em|those|the cards)\b|\b(target|walmart|walgreens|cvs|kroger|costco|best buy|rite aid)\b[^.?!]{0,20}\b(closes|opens)\b"
+    r"|\bsending (you )?(the )?(pics|photos|pictures|codes|numbers)\b|\b(pulled|took|withdrew)\b[^.?!]{0,20}\b(out|atm|bank)\b|\bthe courier can\b"
     r"|\bdone and done\b|\bcheck (ur|your) (phone|texts|messages|venmo|email)\b"
     r"|\b(grabbed|bought|got) (three|two|four|five|\d+|a few|some) of (the|those)\b"
-    r"|\b(will|can|gonna|i'?ll|lemme|let me) (buy|get|grab|pick up|go get|pay)\b(?! (my|your|ur|mom|dad|husband|wife|son|daughter|grandson|the police|help))|\b(head|heading|go|going|run|running) (to|over to|over) (the )?(target|walmart|walgreens|cvs|best buy|rite aid|kroger|costco|store|link|site)\b"
+    r"|\b(will|can|gonna|i'?ll|lemme|let me) (buy|get|grab|pick up|go get|pay)\b(?! (my|your|ur|mom|dad|husband|wife|son|daughter|grandson|the police|help))|\b(head|heading|go|going|run|running|drive|driving) (to|over to|over) (the )?(target|walmart|walgreens|cvs|best buy|rite aid|kroger|costco|store|link|site)\b"
     r"|\b(have|got) the cards\b|\b(open\w*|tap\w*|going to|on) (the|that) link\b|\blog\w* ?in (now|rn|right now|real quick)\b|\blogging ?in\b|\b(lemme|let me) log ?in\b"
     r"|\b(paying|buying|sending|transferring|getting) ([\w$]+ ){0,3}(now|rn|right now|asap|today)\b|\bsending (it|them|the (gift )?cards?|the codes?|the money)\b|\bok(ay)?,? (buying|paying|sending)\b"
-    r"|\bi(?:'ve| have| just)? (entered|typed|put in|logged in|signed in|bought|paid|gave|wired)\b"
+    r"|\bi(?:'ve| have| just)? (entered|typed|put in|logged in|signed in|gave|wired)\b|\bi(?:'ve| have| just)? (bought|paid)\b(?! (a|my|myself|me|us|our|new|for)\b)"
     r"|\bi(?:'ve| have| just)? (sent|transferred|clicked) (it|them|the|you|that|on it|\$|\d)"
     r"|\b(typed|put|entered) (it|them|my \w+( \w+)?) in\b|\btyped it\b|\bclicked (it|the link|on it|that|the button)\b|^\W*clicked\W*$"
     r"|\b(photos?|pics?|pictures?|selfie|id|license|screenshot)s? (are )?(attached|sent)\b|\bsent (the |my )?(photos?|pics?|id|license)\b"
@@ -149,7 +151,7 @@ ASKED_HOW = re.compile(r"\bhow (do|can|should) i (pay|send|buy|get the cards|log
                        r"|\bwhat'?s the (card|link|site|amount)\b", re.I)
 SAFE_CONTEXT = re.compile(r"\b(police|cops?|ftc|fbi|spam|report\w*|block\w*|scam\w*|nice try|fake|not falling|real (bill|site|toll)|official|myself"
                           r"|in person|at the office|your (number|message|text)|talking to you)\b", re.I)
-SARCASM = re.compile(r"(\.{2,}|…)\s*(not|jk|nope)\b|\b(jk|just kidding|lol no|as if|yeah right|when pigs fly|when hell freezes|over my dead body|"
+SARCASM = re.compile(r"\b(pay|send|give|buy|paying|sending)( you| u)? (for )?(nothing|nobody|zero|no one|jack|squat)\b|(\.{2,}|…)\s*(not|jk|nope)\b|\b(jk|just kidding|lol no|as if|yeah right|when pigs fly|when hell freezes|over my dead body|"
                      r"in your dreams|when you get a (real )?job|not in a million|nice try)\b", re.I)
 PHONE = re.compile(r"1?-?8(00|88|77|66|55|44|33)\b")
 SLANG = {"whatever", "dude", "bro", "bruh", "boomer", "lmao", "lmfao", "rofl", "sus", "cringe", "yikes", "seriously", "never",
@@ -183,6 +185,8 @@ def gave_away(text: str, asked_for_login: bool = False) -> bool:
     words = [w for w in re.split(r"[\s,.!:]+", text.strip()) if w]
     rest = [w for w in words if w.lower() not in {"ok", "okay", "k", "fine", "sure", "yes", "yeah", "here", "u", "you", "go", "its",
                                                   "it's", "it", "is", "my", "done", "lol", "pls", "and", "username", "password"}]
+    if asked_for_login and len(words) <= 12 and any(re.fullmatch(r"(?=\w*[a-zA-Z])(?=\w*\d)\w{5,}", w) for w in words):
+        return True                                         # "it's my dog's name followed by 77 - biscuit77"
     if "?" not in text and 0 < len(rest) <= 3:
         if all(re.fullmatch(r"(?=\S*[a-zA-Z])(?=\S*\d)\S{4,}|\d{4,8}", w) for w in rest):
             return True                                     # "hunter2", "CoolKid2010 hunter2"

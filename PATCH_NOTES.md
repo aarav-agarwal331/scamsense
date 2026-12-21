@@ -39,7 +39,7 @@
 - With no model connected, scripted scammer lines (with hand-checked tactic tags) play the same game.
 
 ### Known scam scripts
-- Messages are matched to **11 scam families**: Unpaid toll text, Fake delivery notice, Grandparent / new number, Free Robux / V-Bucks / Nitro, Account takeover, Government or arrest threat, Refund / tech-support callback, Task job scam, Wrong-number crypto romance, Fake seller, Fake buyer (overpayment).
+- Messages are matched to **11 scam families**: Unpaid toll text, Fake delivery notice, Grandparent / new number, Free Robux / V-Bucks / Nitro, Account takeover, Penalty threat (arrest, fine, shut-off), Refund / tech-support callback, Task job scam, Wrong-number crypto romance, Fake seller, Fake buyer (overpayment).
 - Shown under the verdict ("Matches a known script: Unpaid toll text") with a one-line explanation, and passed to the model as context.
 
 ---

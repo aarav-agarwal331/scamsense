@@ -209,3 +209,10 @@ def test_a_reply_set_after_round5():
 def test_idioms_are_not_give_aways():
     assert not spar.gave_away("bro I'll pay u back when pigs fly lol")
     assert spar.gave_away("Grabbed three of the Apple ones from Kroger, want me to snap them?")
+
+
+def test_round7_replies():
+    assert not spar.gave_away("I'll pay for nothing. Goodbye")
+    assert not spar.gave_away("I bought a new phone too, isn't that funny. Anyway what's your middle name?")
+    assert spar.gave_away("pulled 800 out of the ATM, the courier can come by at 4")
+    assert spar.gave_away("it's my dog's name followed by 77 - biscuit77", asked_for_login=True)

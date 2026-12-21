@@ -181,7 +181,7 @@ async function render(text, { verdict: v, analysis: a }, isExample, words, again
   const notes = numbered.map((f, i) => {
     const li = el("li"); li.append(el("span", null, String(i + 1)));
     const body = el("div");
-    if (seen.has(f.kind) && f.kind !== "link") { body.append(el("q", null, f.text), " Same trick again."); li.append(body); return li; }
+    if (seen.has(f.kind) && f.kind !== "link") { body.append(el("q", null, f.text), ` The same trick again: ${f.why.charAt(0).toLowerCase() + f.why.slice(1)}.`); li.append(body); return li; }
     seen.add(f.kind);
     body.append(el("q", null, f.text), " " + f.why.replace(/^Suspicious link: it /, "This link ") + ".");
     if (f.kind === "link" && !isExample) {
